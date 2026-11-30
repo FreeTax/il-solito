@@ -35,6 +35,8 @@ export class MenuScene extends Phaser.Scene {
       .setAlpha(0.7);
     LANGS.forEach((lang, i) => this.addLangPill(lang, cx + (i - (LANGS.length - 1) / 2) * 290, 200));
 
+    this.addMuteToggle(cx, 1850);
+
     // Title.
     const heroArt = theme.containers[0]?.art;
     if (heroArt && this.textures.exists(heroArt)) {
@@ -124,6 +126,28 @@ export class MenuScene extends Phaser.Scene {
         });
       }
     }
+  }
+
+  /** Sound on/off, saved in storage by the audio service. */
+  private addMuteToggle(x: number, y: number): void {
+    const { theme, services } = getContext(this);
+    const p = theme.palette;
+    const muted = services.audio.isMuted;
+    addMenuButton(this, {
+      x,
+      y,
+      w: 320,
+      h: 90,
+      label: services.i18n.t(muted ? 'menu.sound.off' : 'menu.sound.on'),
+      fill: muted ? p.panelDark : p.panel,
+      shadow: darken(p.panelDark),
+      textColor: p.text,
+      labelSize: 36,
+      onClick: () => {
+        services.audio.toggleMute();
+        this.scene.restart();
+      },
+    });
   }
 
   private startDaily(): void {

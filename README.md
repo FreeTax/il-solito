@@ -4,7 +4,7 @@ Prototipo di gioco casual del bar italiano: fai il barista, i clienti ordinano, 
 
 Stack: TypeScript + Phaser 4.2 + Vite, test con Vitest. Build statica, nessun backend. Il piano completo è in [PLAN.md](PLAN.md), le specifiche in [SPEC.md](SPEC.md).
 
-> Stato: **milestone M3**. Si gioca un turno libero completo: 10 clienti, pazienza, mance, scontrino finale. Menu, turno del giorno, audio e condivisione arrivano con M4 e M5.
+> Stato: **M1-M5 integrate**. Menu con lingua e audio, turno libero e turno del giorno (un tentativo al giorno), suoni segnaposto, scontrino condivisibile come immagine e come testo. M6 (PWA e rifinitura) in corso.
 
 ## Avvio
 

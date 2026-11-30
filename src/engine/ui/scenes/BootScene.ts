@@ -3,7 +3,7 @@ import { validateTheme } from '../../core/validateTheme';
 import { loadArtTextures } from '../art';
 import { getContext } from '../context';
 import { GAME_H, GAME_W } from '../layout';
-import { initText } from '../text';
+import { bindI18n } from '../text';
 
 /** Loads the theme art (Boot + Preload in one: the assets are a few small SVGs). */
 export class BootScene extends Phaser.Scene {
@@ -12,8 +12,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { theme } = getContext(this);
-    initText(theme);
+    const { theme, services } = getContext(this);
+    bindI18n(services.i18n);
     this.cameras.main.setBackgroundColor(theme.palette.background);
     if (import.meta.env.DEV) {
       const problems = validateTheme(theme);

@@ -1,39 +1,22 @@
-// On-screen text. Every string comes from the theme's it/en text files through t(key);
-// the i18n service can later replace this module (same t() signature).
+// On-screen text for the views. There is one translation system: the i18n service
+// (src/services/i18n.ts). This module only binds it once at boot so views can call t(key)
+// without passing the service around.
 
-import type { Lang, ThemeDefinition } from '../core/types';
+import type { I18n, TParams } from '../../services/i18n';
 
-let strings: Record<string, string> = {};
-let fallback: Record<string, string> = {};
-let lang: Lang = 'it';
+let current: I18n | null = null;
 
-export function detectLang(languages: readonly string[] = globalThis.navigator?.languages ?? []): Lang {
-  // The first preferred language decides; no information → Italian.
-  return languages.length === 0 || languages[0].toLowerCase().startsWith('it') ? 'it' : 'en';
+/** Called once by BootScene with the game's i18n service. */
+export function bindI18n(i18n: I18n): void {
+  current = i18n;
 }
 
-export function initText(theme: ThemeDefinition, language: Lang = detectLang()): void {
-  lang = language;
-  strings = theme.i18n[language] ?? {};
-  fallback = theme.i18n.it ?? {};
+/** Translates a key (UI locales + theme texts); `{name}` placeholders are filled from params. */
+export function t(key: string, params?: TParams): string {
+  return current ? current.t(key, params) : key;
 }
 
-export function getLang(): Lang {
-  return lang;
-}
-
-/** Looks up a text key; `{name}` placeholders are filled from params. Unknown keys show the key. */
-export function t(key: string, params?: Record<string, string | number>): string {
-  let s = strings[key] ?? fallback[key];
-  if (s === undefined) {
-    if (import.meta.env?.DEV) console.warn(`Missing text "${key}"`);
-    s = key;
-  }
-  if (params) s = s.replace(/\{(\w+)\}/g, (m, p: string) => (p in params ? String(params[p]) : m));
-  return s;
-}
-
-/** Cents → "€ 1,20" / "€1.20" in the current language. */
+/** Cents → euros in the current language ("3,40 €" / "€3.40"). */
 export function formatMoney(cents: number): string {
-  return new Intl.NumberFormat(lang === 'it' ? 'it-IT' : 'en-GB', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+  return current ? current.money(cents) : (cents / 100).toFixed(2);
 }

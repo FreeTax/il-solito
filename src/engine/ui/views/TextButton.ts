@@ -2,6 +2,7 @@
 
 import Phaser from 'phaser';
 import '../phaserExtras';
+import { gameEvents } from '../../core/events';
 import type { ThemePalette } from '../../core/types';
 import { panelTexture, textStyle } from '../draw';
 
@@ -23,6 +24,7 @@ export class TextButton extends Phaser.GameObjects.Container {
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerdown', () => {
       this.scene.tweens.add({ targets: this, scale: { from: 0.94, to: 1 }, duration: 180, ease: 'Back.easeOut' });
+      gameEvents.emit('ui:click', {});
       onClick();
     });
     const text = scene.add

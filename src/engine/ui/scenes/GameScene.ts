@@ -12,6 +12,7 @@ import type {
   RecipeDef, ThemeDefinition,
 } from '../../core/types';
 import { getContext } from '../context';
+import type { GameStartData, ReceiptStartData } from '../sceneData';
 import { mix, textStyle } from '../draw';
 import { Particles, popText } from '../fx';
 import { GAME_W, LAYOUT } from '../layout';
@@ -32,15 +33,6 @@ interface ActivePour {
   ingredient: IngredientDef;
   hold: HoldInteraction;
   state: PourState;
-}
-
-/** Data passed with scene.start('Game', data). Everything is optional: default is a free shift. */
-export interface GameSceneData {
-  mode?: GameMode;
-  /** Europe/Rome date (YYYY-MM-DD) of the daily shift; default today. */
-  dateKey?: string;
-  /** Free shift seed; default random. Ignored in daily mode (the seed comes from the date). */
-  seed?: number;
 }
 
 const ARRIVE_WALK_MS = 600;
@@ -69,6 +61,7 @@ export class GameScene extends Phaser.Scene {
   private mode: GameMode = 'free';
   private dateKey = '';
   private seed = 0;
+  private dayNumber = 0;
   private shift!: ShiftController;
   private tipsCents = 0;
   private ended = false;
@@ -77,10 +70,13 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  init(data: GameSceneData = {}): void {
+  /** Started by MenuScene with GameStartData; with no data it is a free shift with a random seed. */
+  init(data: Partial<GameStartData> = {}): void {
+    const theme = getContext(this).theme;
     this.mode = data.mode ?? 'free';
     this.dateKey = data.dateKey ?? romeDateKey();
-    this.seed = this.mode === 'daily' ? 0 : data.seed ?? randomSeed();
+    this.seed = data.seed ?? (this.mode === 'daily' ? dailySeed(theme.id, theme.version, this.dateKey) : randomSeed());
+    this.dayNumber = data.dayNumber ?? (this.mode === 'daily' ? dayNumber(this.dateKey, theme.dailyEpoch) : 0);
   }
 
   create(): void {
@@ -114,8 +110,7 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- shift
 
   private startShift(): void {
-    const seed = this.mode === 'daily' ? dailySeed(this.theme.id, this.theme.version, this.dateKey) : this.seed;
-    const plan = generateShiftPlan(this.theme, mulberry32(seed));
+    const plan = generateShiftPlan(this.theme, mulberry32(this.seed));
     this.shift = new ShiftController(this.theme, plan, {
       onArrive: (o) => this.onCustomerArrive(o),
       onOrder: (o) => this.onCustomerOrder(o),
@@ -179,12 +174,11 @@ export class GameScene extends Phaser.Scene {
   private onShiftEnd(records: OrderRecord[]): void {
     if (this.ended) return;
     this.ended = true;
-    const day = dayNumber(this.dateKey, this.theme.dailyEpoch);
-    const summary = buildSummary(this.theme, this.mode, this.dateKey, day, records, true);
+    const summary = buildSummary(this.theme, this.mode, this.dateKey, this.dayNumber, records, true);
     gameEvents.emit('shift:end', { summary });
     this.stopPour();
     this.time.delayedCall(500, () => this.cameras.main.fadeOut(350, 0x3b, 0x2a, 0x22));
-    this.time.delayedCall(900, () => this.scene.start('Receipt', { summary }));
+    this.time.delayedCall(900, () => this.scene.start('Receipt', { summary } satisfies ReceiptStartData));
   }
 
   private giveTip(cents: number): void {

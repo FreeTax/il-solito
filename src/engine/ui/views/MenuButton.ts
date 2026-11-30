@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { gameEvents } from '../../core/events';
 
 export interface MenuButtonOptions {
   x: number;
@@ -76,7 +77,10 @@ export function addMenuButton(scene: Phaser.Scene, o: MenuButtonOptions): MenuBu
     });
     g.on('pointerup', () => {
       draw(false);
-      if (down) onClick();
+      if (down) {
+        gameEvents.emit('ui:click', {});
+        onClick();
+      }
       down = false;
     });
   }

@@ -1,6 +1,6 @@
 # Il Solito: piano del prototipo (fase 1)
 
-Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), test solo in **rete locale** per ora, default per tutte le altre decisioni. M1, M2 e M3 completate; M4 e M5 in parallelo su altri rami.
+Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), test solo in **rete locale** per ora, default per tutte le altre decisioni. M1-M5 completate e integrate su master (M4 e M5 fatte in parallelo e unite con merge).
 
 Principio guida: codice semplice e a bassa manutenzione. Il motore è diviso in due:
 
