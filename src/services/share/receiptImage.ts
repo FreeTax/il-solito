@@ -5,6 +5,7 @@
 import { fnv1a32, mulberry32 } from '../../engine/core/rng';
 import { formatDateKey } from '../../engine/core/summary';
 import type { Lang, OrderRecord, ShiftSummary, ThemeDefinition } from '../../engine/core/types';
+import { canEncodePalettePng, encodePalettePng, quantize } from './pngPalette';
 import { formatEuro, receiptLabeler, type TFunction } from './receiptTexts';
 
 export type ReceiptCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -37,6 +38,8 @@ const SERIF = 'Georgia, "Times New Roman", serif';
 
 // Layout (px). The paper is centred on a warm counter-top background.
 const PAPER_W = 800;
+/** Flat bands that fake the paper's edge shading (see the paper drawing). */
+const SHADE_STEPS = 12;
 const PAPER_X = (RECEIPT_WIDTH - PAPER_W) / 2;
 const PAD = 56;
 const TOOTH = 22;
@@ -105,13 +108,15 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
   ctx.save();
   paperPath(ctx, top, paperH);
   ctx.clip();
-  const shade = ctx.createLinearGradient(PAPER_X, 0, PAPER_X + PAPER_W, 0);
-  shade.addColorStop(0, 'rgba(120,90,60,0.07)');
-  shade.addColorStop(0.15, 'rgba(120,90,60,0)');
-  shade.addColorStop(0.85, 'rgba(120,90,60,0)');
-  shade.addColorStop(1, 'rgba(120,90,60,0.07)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(PAPER_X, top, PAPER_W, paperH);
+  // Edge shading in flat steps instead of a linear gradient: the browser dithers gradients, and
+  // that per-pixel noise defeated PNG compression on the whole paper.
+  const band = Math.round((PAPER_W * 0.15) / SHADE_STEPS);
+  ctx.fillStyle = 'rgb(120,90,60)';
+  for (let i = 0; i < SHADE_STEPS; i++) {
+    ctx.globalAlpha = (0.07 * (SHADE_STEPS - i)) / SHADE_STEPS;
+    ctx.fillRect(PAPER_X + i * band, top, band, paperH);
+    ctx.fillRect(PAPER_X + PAPER_W - (i + 1) * band, top, band, paperH);
+  }
   ctx.restore();
 
   const left = PAPER_X + PAD;
@@ -258,7 +263,18 @@ export async function renderReceiptPng(summary: ShiftSummary, opts: ReceiptImage
   return canvasToPng(renderReceipt(summary, opts));
 }
 
-export function canvasToPng(canvas: ReceiptCanvas): Promise<Blob> {
+export async function canvasToPng(canvas: ReceiptCanvas): Promise<Blob> {
+  // Preferred: our 256-colour PNG (about a third of the browser's RGBA PNG, same look).
+  const ctx = canvas.getContext('2d') as Ctx2D | null;
+  if (ctx && canEncodePalettePng()) {
+    try {
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const png = await encodePalettePng(quantize(data, canvas.width, canvas.height));
+      return new Blob([png as BlobPart], { type: 'image/png' });
+    } catch {
+      // Fall through to the browser encoder.
+    }
+  }
   if ('convertToBlob' in canvas) return canvas.convertToBlob({ type: 'image/png' });
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encoding failed'))), 'image/png'),
@@ -281,23 +297,19 @@ export function receiptFileName(theme: ThemeDefinition, summary: ShiftSummary): 
 function drawBackground(ctx: Ctx2D, height: number, base: number, wood: number): void {
   ctx.fillStyle = css(base);
   ctx.fillRect(0, 0, RECEIPT_WIDTH, height);
-  // Wood-like planks of the counter top.
+  // Wood-like planks of the counter top: flat, pixel-aligned shapes only. Anti-aliased wavy grain
+  // lines made every row unique and pushed the PNG past 1 MB; flat runs compress to almost nothing.
   ctx.save();
-  ctx.globalAlpha = 0.18;
-  ctx.strokeStyle = css(wood);
-  ctx.lineWidth = 3;
-  for (let x = 0; x < RECEIPT_WIDTH; x += 180) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 0.08;
-  ctx.lineWidth = 2;
-  for (let yy = 30; yy < height; yy += 54) {
-    ctx.beginPath();
-    for (let x = 0; x <= RECEIPT_WIDTH; x += 40) ctx.lineTo(x, yy + Math.sin((x + yy) / 90) * 6);
-    ctx.stroke();
+  ctx.fillStyle = css(wood);
+  for (let i = 0, x = 0; x < RECEIPT_WIDTH; i++, x += 180) {
+    // Alternate plank tone so the planks still read as separate boards.
+    if (i % 2 === 1) {
+      ctx.globalAlpha = 0.05;
+      ctx.fillRect(x, 0, 180, height);
+    }
+    // Seam between planks.
+    ctx.globalAlpha = 0.22;
+    ctx.fillRect(x, 0, 3, height);
   }
   ctx.restore();
   // A coffee ring stain peeking from behind the paper.
