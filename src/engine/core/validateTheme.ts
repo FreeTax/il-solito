@@ -39,6 +39,7 @@ export function validateTheme(theme: ThemeDefinition): string[] {
   for (const i of theme.ingredients) {
     needArt(i.icon, `ingredient ${i.id}`);
     needText(i.nameKey, `ingredient ${i.id}`);
+    if (i.layer === 'item' && i.unit !== 'unit') problems.push(`ingredient ${i.id}: an "item" must be counted in units`);
   }
   const pourable = new Set<string>();
   let selectStations = 0;
@@ -47,9 +48,18 @@ export function validateTheme(theme: ThemeDefinition): string[] {
     needText(s.nameKey, `station ${s.id}`);
     if (s.sound && !(s.sound in theme.sounds)) problems.push(`station ${s.id}: unknown sound "${s.sound}"`);
     const it = s.interaction;
+    if (s.span !== undefined && (s.span < 1 || s.span > 3)) problems.push(`station ${s.id}: span must be 1 to 3`);
     if (it.kind === 'select') {
       selectStations++;
       for (const o of it.options) if (!containers.has(o)) problems.push(`station ${s.id}: unknown container "${o}"`);
+    } else if (it.kind === 'pick') {
+      if (it.options.length === 0) problems.push(`station ${s.id}: nothing to pick`);
+      for (const o of it.options) {
+        const ing = ingredients.get(o);
+        if (!ing) problems.push(`station ${s.id}: unknown ingredient "${o}"`);
+        else if (ing.unit !== 'unit') problems.push(`station ${s.id}: "${o}" must be counted in units to be picked`);
+        pourable.add(o);
+      }
     } else {
       if (!ingredients.has(it.ingredient)) problems.push(`station ${s.id}: unknown ingredient "${it.ingredient}"`);
       pourable.add(it.ingredient);
@@ -74,6 +84,10 @@ export function validateTheme(theme: ThemeDefinition): string[] {
     }
   }
   for (const id of theme.shift.recipePool) if (!recipes.has(id)) problems.push(`shift pool: unknown recipe "${id}"`);
+  for (const id of theme.shift.extraItem?.pool ?? []) {
+    if (!recipes.has(id)) problems.push(`shift extra items: unknown recipe "${id}"`);
+  }
+  if ((theme.shift.seats ?? 1) < 1) problems.push('shift: needs at least one seat');
   if (theme.shift.customers < 1) problems.push('shift: needs at least one customer');
 
   needArt(theme.customerArt.body, 'customer art');

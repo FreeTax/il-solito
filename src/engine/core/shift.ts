@@ -43,6 +43,10 @@ export function generateShiftPlan(theme: ThemeDefinition, rng: Rng): CustomerOrd
     .map((id) => theme.recipes.find((r) => r.id === id))
     .filter((r): r is RecipeDef => !!r);
   if (pool.length === 0) throw new Error('Shift recipe pool is empty');
+  const extra = shift.extraItem;
+  const extraPool = (extra?.pool ?? [])
+    .map((id) => theme.recipes.find((r) => r.id === id))
+    .filter((r): r is RecipeDef => !!r);
   const n = shift.customers;
   const progress = (i: number) => (n > 1 ? i / (n - 1) : 0);
   const plan: CustomerOrder[] = [];
@@ -58,11 +62,17 @@ export function generateShiftPlan(theme: ThemeDefinition, rng: Rng): CustomerOrd
       const fresh = theme.customers.filter((c) => !recent.has(c.id));
       const customer = pick(rng, fresh.length > 0 ? fresh : theme.customers);
       const recipe = weightedPick(rng, pool, (r) => recipeWeight(customer, r) * difficultyWeight(r.difficulty, p));
+      const items = [recipe.id];
+      // Something more with it (e.g. a pastry), more often as the shift goes on.
+      if (extra && extraPool.length > 0 && rng() < lerp(extra.chance.start, extra.chance.end, p)) {
+        items.push(weightedPick(rng, extraPool, (r) => recipeWeight(customer, r)).id);
+      }
+      const patienceMul = customer.patienceMul * (1 + (extra?.patienceBonus ?? 0) * (items.length - 1));
       plan.push({
         index: j,
         customerType: customer.id,
-        items: [recipe.id],
-        patienceSec: round1(lerp(shift.patienceSec.start, shift.patienceSec.end, p) * customer.patienceMul),
+        items,
+        patienceSec: round1(lerp(shift.patienceSec.start, shift.patienceSec.end, p) * patienceMul),
         arriveAtSec: round1(t + k * GROUP_STAGGER_SEC),
         group,
       });

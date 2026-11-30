@@ -125,3 +125,33 @@ describe('judgeStep', () => {
     expect(judgeStep(step, 2, 2).band).toBe('out');
   });
 });
+
+describe('M8 menu', () => {
+  const ev = (id: string, d: ReturnType<typeof make>) => evaluateDrink(recipe(id), d, OPTS);
+  it('ristretto, caffè and lungo differ only in how much espresso', () => {
+    expect(ev('ristretto', make('tazzina', ['espresso', 15])).outcome).toBe('perfect');
+    expect(ev('ristretto', make('tazzina', ['espresso', 25])).outcome).toBe('wrong');
+    expect(ev('lungo', make('tazzina', ['espresso', 40])).outcome).toBe('perfect');
+    expect(ev('lungo', make('tazzina', ['espresso', 25])).outcome).toBe('wrong');
+    expect(ev('caffe', make('tazzina', ['espresso', 40])).outcome).toBe('wrong');
+  });
+  it('caffè americano: espresso and hot water up to the line, in any order', () => {
+    expect(ev('americano', make('tazza_grande', ['espresso', 25], ['water', 125])).outcome).toBe('perfect');
+    expect(ev('americano', make('tazza_grande', ['water', 125], ['espresso', 25])).outcome).toBe('perfect');
+    expect(ev('americano', make('tazza_grande', ['espresso', 25], ['milk', 125])).reasons).toContain('extra_ingredient');
+    // The same cup with milk instead is a cappuccino, not an americano.
+    expect(ev('cappuccino', make('tazza_grande', ['espresso', 25], ['water', 135])).outcome).toBe('wrong');
+  });
+  it('a cornetto: exactly one piece of the right kind on the saucer', () => {
+    expect(ev('cornetto_crema', make('piattino', ['cornetto_crema', 1]))).toMatchObject({ outcome: 'perfect', accuracy: 1 });
+    expect(ev('cornetto_crema', make('piattino', ['cornetto_crema', 2])).reasons).toContain('out_of_range');
+    expect(ev('cornetto_crema', make('piattino', ['cornetto_vuoto', 1])).outcome).toBe('wrong');
+    expect(ev('cornetto_crema', make('tazzina', ['cornetto_crema', 1])).reasons).toContain('wrong_container');
+  });
+  it('a picked piece adds no volume: the saucer never overflows from pastries', () => {
+    const d = make('piattino', ['cornetto_vuoto', 1], ['cornetto_crema', 1]);
+    expect(d.level).toBe(0);
+    expect(d.overflowed).toBe(false);
+    expect(d.segments.map((s) => s.ingredient)).toEqual(['cornetto_vuoto', 'cornetto_crema']);
+  });
+});

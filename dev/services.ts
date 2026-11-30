@@ -79,6 +79,16 @@ const SCENARIOS: Record<string, { mode: GameMode; complete: boolean; records: Or
       rec(r, 'perfect', 30 + (i % 3) * 10),
     ),
   },
+  rush: {
+    mode: 'daily',
+    complete: true,
+    records: [
+      rec('macchiato+cornetto_vuoto', 'perfect', 90), rec('ristretto', 'perfect', 40), rec('cappuccino+cornetto_marmellata', 'perfect', 110),
+      rec('americano', 'acceptable', 30), rec('lungo+cornetto_cioccolato', 'wrong', 0), rec('marocchino', 'perfect', 70),
+      rec('caffe', 'perfect', 40), rec('caffe+cornetto_crema', 'timeout', 0), rec('macchiato', 'perfect', 60),
+      rec('cappuccino+cornetto_crema', 'perfect', 120), rec('lungo', 'perfect', 50), rec('ristretto', 'acceptable', 20),
+    ].map((r, i) => ({ ...r, index: i, combo: r.tipCents > 0 ? i % 5 : 0 })),
+  },
   free: {
     mode: 'free',
     complete: false,

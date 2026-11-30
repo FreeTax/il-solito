@@ -74,13 +74,19 @@ export interface IngredientDef {
   unit: 'ml' | 'unit';
   /** Millilitres added per tap for unit ingredients (0 = does not raise the level). */
   volumePerUnit?: number;
-  layer?: 'liquid' | 'foam' | 'topping';
+  /**
+   * How it shows in the container. 'item' = a solid piece (a pastry on a plate): its `icon` art
+   * is drawn sitting in the container. Default: a liquid layer (ml) or a dusting on top (units).
+   */
+  layer?: 'liquid' | 'foam' | 'topping' | 'item';
 }
 
 export type Interaction =
   | { kind: 'hold'; ingredient: Id; flowRate: number; rampMs: number; dripMl: number }
   | { kind: 'tap'; ingredient: Id; amountPerTap: number }
-  | { kind: 'select'; options: Id[] };
+  | { kind: 'select'; options: Id[] }
+  /** A display case: several ingredients (unit), each tap on one puts one piece in the container. */
+  | { kind: 'pick'; options: Id[] };
 
 export interface StationDef {
   id: Id;
@@ -88,6 +94,8 @@ export interface StationDef {
   art: string;
   interaction: Interaction;
   sound?: SoundId;
+  /** Grid cells the station takes in its row (default 1; e.g. 2 for a wide display case). */
+  span?: number;
 }
 
 export interface RecipeStep {
@@ -154,6 +162,12 @@ export interface ShiftConfig {
   seats?: number;
   /** Rush hour: from shift progress `from` (0..1) customers arrive in groups of groupSize.min..max. */
   rush?: { from: number; groupSize: { min: number; max: number } };
+  /**
+   * Orders with a second thing (e.g. a pastry with the coffee): the chance grows from start to end
+   * of the shift; the extra comes from `pool` (recipe ids, not in recipePool). Each extra item
+   * adds `patienceBonus` × the customer's patience.
+   */
+  extraItem?: { pool: Id[]; chance: { start: number; end: number }; patienceBonus: number };
 }
 
 export interface ScoringConfig {

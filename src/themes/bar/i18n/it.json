@@ -28,5 +28,20 @@
   "title.provetto.sub": "I clienti chiedono di te",
   "title.re": "Re del bancone",
   "title.re.sub": "Il quartiere viene per il tuo caffè",
-  "fx.overflow": "SPLASH!"
+  "fx.overflow": "SPLASH!",
+  "container.piattino": "Piattino",
+  "ingredient.water": "Acqua calda",
+  "ingredient.cornetto_vuoto": "Vuoto",
+  "ingredient.cornetto_crema": "Crema",
+  "ingredient.cornetto_marmellata": "Marmellata",
+  "ingredient.cornetto_cioccolato": "Cioccolato",
+  "station.acqua": "Acqua calda",
+  "station.vetrina": "Vetrina",
+  "recipe.ristretto.desc": "Espresso cortissimo, solo il cuore",
+  "recipe.lungo.desc": "Espresso allungato, sempre in tazzina",
+  "recipe.americano.desc": "Espresso e acqua calda fino alla linea",
+  "recipe.cornetto_vuoto.desc": "Cornetto semplice sul piattino",
+  "recipe.cornetto_crema.desc": "Cornetto ripieno di crema sul piattino",
+  "recipe.cornetto_marmellata.desc": "Cornetto ripieno di marmellata sul piattino",
+  "recipe.cornetto_cioccolato.desc": "Cornetto ripieno di cioccolato sul piattino"
 }

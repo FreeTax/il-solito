@@ -16,12 +16,13 @@ import { getContext } from '../context';
 import type { GameStartData, ReceiptStartData } from '../sceneData';
 import { mix, panelTexture, textStyle } from '../draw';
 import { Particles, popText } from '../fx';
-import { GAME_W, LAYOUT } from '../layout';
+import { GAME_H, GAME_W, LAYOUT, stationsLayout, type StationsLayout } from '../layout';
 import { formatMoney, t } from '../text';
 import { ContainerView } from '../views/ContainerView';
 import { CustomerView } from '../views/CustomerView';
 import { Hud } from '../views/Hud';
 import { OrderBubble } from '../views/OrderBubble';
+import { PickStation } from '../views/PickStation';
 import { RoundButton } from '../views/RoundButton';
 import { ShelfView } from '../views/ShelfView';
 import { StationCard } from '../views/StationCard';
@@ -62,6 +63,7 @@ export class GameScene extends Phaser.Scene {
   private hintText!: Phaser.GameObjects.Text;
   private info!: Phaser.GameObjects.Container;
   private hud!: Hud;
+  private sl!: StationsLayout;
   private seats: Seat[] = [];
   /** Plan index of the customer the player tapped: the target band follows their order. */
   private focus: number | null = null;
@@ -101,6 +103,7 @@ export class GameScene extends Phaser.Scene {
     this.overflowAnnounced = false;
     this.tipsCents = 0;
     this.ended = false;
+    this.sl = stationsLayout(this.theme);
 
     this.drawBackground();
     this.createWorkArea();
@@ -289,13 +292,13 @@ export class GameScene extends Phaser.Scene {
     hud.fillStyle(p.text, 1).fillRect(0, LAYOUT.hudH - 6, GAME_W, 6);
     // Work surface (barista side) and the stations area.
     const work = mix(p.counterTop, p.wall, 0.55);
-    g.fillStyle(work, 1).fillRect(0, LAYOUT.workTop, GAME_W, LAYOUT.stationsTop - LAYOUT.workTop);
+    g.fillStyle(work, 1).fillRect(0, LAYOUT.workTop, GAME_W, this.sl.stationsTop - LAYOUT.workTop);
     g.fillStyle(mix(work, p.text, 0.06), 1);
-    for (let y = LAYOUT.workTop + 90; y < LAYOUT.stationsTop; y += 110) g.fillRect(0, y, GAME_W, 4);
-    g.fillStyle(p.floor, 1).fillRect(0, LAYOUT.stationsTop, GAME_W, 1920 - LAYOUT.stationsTop);
+    for (let y = LAYOUT.workTop + 90; y < this.sl.stationsTop; y += 110) g.fillRect(0, y, GAME_W, 4);
+    g.fillStyle(p.floor, 1).fillRect(0, this.sl.stationsTop, GAME_W, GAME_H - this.sl.stationsTop);
     g.fillStyle(mix(p.floor, 0x000000, 0.15), 1);
-    for (let y = LAYOUT.stationsTop + 70; y < 1920; y += 140) g.fillRect(0, y, GAME_W, 5);
-    g.fillStyle(p.text, 1).fillRect(0, LAYOUT.stationsTop - 6, GAME_W, 8);
+    for (let y = this.sl.stationsTop + 70; y < GAME_H; y += 140) g.fillRect(0, y, GAME_W, 5);
+    g.fillStyle(p.text, 1).fillRect(0, this.sl.stationsTop - 6, GAME_W, 8);
 
     // The counter is drawn above the customers (depth) so the legs stay hidden.
     const counter = this.add.graphics().setDepth(5);
@@ -325,22 +328,22 @@ export class GameScene extends Phaser.Scene {
 
   /** The card with the translated descriptions, shown when a bubble is tapped. */
   private createInfoCard(): void {
-    this.info = this.add.container(GAME_W / 2, LAYOUT.workTop + 24).setDepth(45).setVisible(false);
+    this.info = this.add.container(GAME_W / 2, LAYOUT.workTop + 12).setDepth(45).setVisible(false);
   }
 
   private showInfo(recipes: RecipeDef[]): void {
     const p = this.theme.palette;
-    const w = 940;
-    const rowH = 92;
-    const h = 34 + recipes.length * rowH;
+    const w = 900;
+    const rowH = 76;
+    const h = 24 + recipes.length * rowH;
     this.info.removeAll(true);
     const bg = this.add.image(0, 0, panelTexture(this.textures, w, h, 28, p.paper, p.accent)).setOrigin(0.5, 0).setDisplaySize(w, h + 8);
     this.info.add(bg);
     recipes.forEach((r, i) => {
-      const y = 22 + i * rowH;
-      const name = this.add.text(-w / 2 + 36, y, r.name, textStyle(40, p.text, { fontStyle: '900' }));
+      const y = 16 + i * rowH;
+      const name = this.add.text(-w / 2 + 34, y, r.name, textStyle(36, p.text, { fontStyle: '900' }));
       const desc = this.add
-        .text(-w / 2 + 36, y + 48, t(r.descKey), textStyle(30, p.text))
+        .text(-w / 2 + 34, y + 42, t(r.descKey), textStyle(28, p.text))
         .setAlpha(0.8);
       if (desc.width > w - 72) desc.setScale((w - 72) / desc.width);
       this.info.add([name, desc]);
@@ -355,8 +358,8 @@ export class GameScene extends Phaser.Scene {
   private createWorkArea(): void {
     const p = this.theme.palette;
     this.stream = this.add.graphics().setDepth(20);
-    this.trashBtn = new RoundButton(this, 140, LAYOUT.actionY, 78, p.panelDark, 'trash', t('ui.trash'), p, () => this.trash());
-    this.serveBtn = new RoundButton(this, 940, LAYOUT.actionY, 92, p.good, 'serve', t('ui.serve'), p, () => this.serve());
+    this.trashBtn = new RoundButton(this, 140, this.sl.actionY, 78, p.panelDark, 'trash', t('ui.trash'), p, () => this.trash());
+    this.serveBtn = new RoundButton(this, 940, this.sl.actionY, 92, p.good, 'serve', t('ui.serve'), p, () => this.serve());
     this.hintText = this.add
       .text(GAME_W / 2, LAYOUT.workTop + 60, '', textStyle(40, p.textLight, { fontStyle: 'bold', stroke: '#3b2a22', strokeThickness: 8 }))
       .setOrigin(0.5)
@@ -366,18 +369,19 @@ export class GameScene extends Phaser.Scene {
 
   private createStations(): void {
     const p = this.theme.palette;
-    const pourStations = this.theme.stations.filter((s) => s.interaction.kind !== 'select');
-    const gap = 24;
-    const w = Math.min(320, (GAME_W - gap * (pourStations.length + 1)) / pourStations.length);
-    const total = pourStations.length * w + (pourStations.length - 1) * gap;
-    pourStations.forEach((st, i) => {
-      const x = (GAME_W - total) / 2 + w / 2 + i * (w + gap);
-      new StationCard(this, x, LAYOUT.stationRowY, Math.round(w), LAYOUT.stationH, st, p, (card) => this.onStationDown(card));
-    });
+    for (const { station, x, y, w, h } of this.sl.places) {
+      const it = station.interaction;
+      if (it.kind === 'pick') {
+        const options = it.options.map((id) => this.ingredients.get(id)!).filter(Boolean);
+        new PickStation(this, x, y, w, h, station, options, p, (id, view) => this.onPick(id, view));
+      } else {
+        new StationCard(this, x, y, w, h, station, p, (card) => this.onStationDown(card));
+      }
+    }
     const shelfStation = this.theme.stations.find((s) => s.interaction.kind === 'select');
     if (shelfStation && shelfStation.interaction.kind === 'select') {
       const options = shelfStation.interaction.options.map((id) => this.containers.get(id)!).filter(Boolean);
-      this.shelf = new ShelfView(this, LAYOUT.shelfRowY, GAME_W, LAYOUT.shelfH, options, p, (id) => this.onSelectContainer(id));
+      this.shelf = new ShelfView(this, this.sl.shelfY, GAME_W, this.sl.shelfH, options, p, (id) => this.onSelectContainer(id));
     }
   }
 
@@ -395,7 +399,7 @@ export class GameScene extends Phaser.Scene {
     selectContainer(this.drink, id);
     this.cup?.destroy();
     const def = this.containers.get(id)!;
-    this.cup = new ContainerView(this, LAYOUT.workCentreX, LAYOUT.cupBottomY, def, this.ingredients, this.theme.palette).setDepth(10);
+    this.cup = new ContainerView(this, LAYOUT.workCentreX, this.sl.cupBottomY, def, this.ingredients, this.theme.palette).setDepth(10);
     this.cup.setScale(0.6).setAlpha(0);
     this.tweens.add({ targets: this.cup, scale: 1, alpha: 1, duration: 220, ease: 'Back.easeOut' });
     this.shelf.setSelected(id);
@@ -407,7 +411,7 @@ export class GameScene extends Phaser.Scene {
   private onStationDown(card: StationCard): void {
     if (this.ended) return;
     const it = card.station.interaction;
-    if (it.kind === 'select') return;
+    if (it.kind === 'select' || it.kind === 'pick') return;
     const ingredient = this.ingredients.get(it.ingredient);
     if (!ingredient) return;
     if (!this.drink.container || !this.cup) {
@@ -431,6 +435,22 @@ export class GameScene extends Phaser.Scene {
     this.pour = { card, ingredient, hold: it, state: startPour() };
     card.setPouring(true);
     gameEvents.emit('pour:start', { station: card.station.id, ingredient: ingredient.id, sound: card.station.sound });
+  }
+
+  /** A piece taken from a display case ("pick"): one unit in the container. */
+  private onPick(id: Id, view: PickStation): void {
+    if (this.ended) return;
+    const ingredient = this.ingredients.get(id);
+    if (!ingredient) return;
+    if (!this.drink.container || !this.cup) {
+      this.hint('ui.pickCup');
+      return;
+    }
+    const cap = this.containers.get(this.drink.container)!.capacity;
+    const spilled = addIngredient(this.drink, id, 1, ingredient.volumePerUnit ?? 0, cap);
+    if (spilled > 0) this.onSpill(spilled, ingredient);
+    view.punch(id);
+    gameEvents.emit('tap', { station: view.station.id, ingredient: id, sound: view.station.sound });
   }
 
   /** Lets the last drops of a released pour fall at once (a new pour is starting, or serving). */
@@ -537,10 +557,11 @@ export class GameScene extends Phaser.Scene {
   private showResult(e: EvaluationResult, x: number): void {
     const p = this.theme.palette;
     const color = e.outcome === 'perfect' ? p.good : e.outcome === 'acceptable' ? 0xf2c14e : p.bad;
-    const cx = Math.min(GAME_W - 220, Math.max(220, x));
-    popText(this, cx, LAYOUT.workTop + 150, t(`result.${e.outcome}`), 88, color, { hold: 900 });
+    // Above the customer it went to, kept clear of the Trash and Serve buttons.
+    const cx = Math.min(GAME_W - 300, Math.max(300, x));
+    popText(this, cx, LAYOUT.workTop + 105, t(`result.${e.outcome}`), 84, color, { hold: 900 });
     if (e.reasons.length) {
-      popText(this, cx, LAYOUT.workTop + 245, t(`reason.${e.reasons[0]}`), 42, p.textLight, { hold: 1000, rise: 40 });
+      popText(this, cx, LAYOUT.workTop + 190, t(`reason.${e.reasons[0]}`), 42, p.textLight, { hold: 1000, rise: 40 });
     }
   }
 

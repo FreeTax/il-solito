@@ -167,7 +167,9 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
   // ---- One row per order ----
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
-    const name = r.items.map((id) => theme.recipes.find((rc) => rc.id === id)?.name ?? id).join(' + ');
+    const names = r.items.map((id) => theme.recipes.find((rc) => rc.id === id)?.name ?? id);
+    // The first thing on the main line ("+1" if there is more); the rest after the outcome.
+    const name = names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] ?? '';
     const rowTop = y;
     const nameY = rowTop + 46;
     square(ctx, left, nameY - 30, 32, OUTCOME_COLORS[r.outcome]);
@@ -196,7 +198,8 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
     ctx.textAlign = 'left';
     ctx.font = `italic 26px ${MONO}`;
     ctx.fillStyle = r.outcome === 'perfect' ? css(pal.good) : r.outcome === 'acceptable' ? '#a9821c' : css(pal.bad);
-    ctx.fillText(label(`receipt.outcome.${r.outcome}`), nameX, nameY + 36);
+    const rest = names.slice(1).map((n) => `+ ${n}`).join(' ');
+    ctx.fillText(rest ? `${label(`receipt.outcome.${r.outcome}`)} · ${rest}` : label(`receipt.outcome.${r.outcome}`), nameX, nameY + 36, right - nameX);
     ctx.fillStyle = ink;
     y += ROW_H;
   }

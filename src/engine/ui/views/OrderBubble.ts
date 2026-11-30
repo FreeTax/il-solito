@@ -10,7 +10,9 @@ import { artSize } from '../art';
 import { canvasTexture, hex, textStyle } from '../draw';
 import { PatienceBar } from './PatienceBar';
 
-const ROW_H = 118;
+/** Icons row under each drink name. */
+const ICONS_H = 66;
+const ROW_GAP = 8;
 const PAD_TOP = 16;
 const BAR_AREA = 46;
 const TAIL = 30;
@@ -73,26 +75,37 @@ export class OrderBubble extends Phaser.GameObjects.Container {
     const p = this.theme.palette;
     this.content.removeAll(true);
     this.rows = [];
-    this.bubbleH = PAD_TOP + recipes.length * ROW_H + BAR_AREA;
     this.focused = false;
     this.bg?.destroy();
+    this.bg = null;
+
+    // Rows first (long names wrap on two lines), then the bubble sized around them.
+    const maxW = this.bubbleW - 36;
+    let y = 0;
+    for (const recipe of recipes) {
+      const row = scene.add.container(0, y);
+      const name = scene.add
+        .text(0, 0, recipe.name, textStyle(40, p.text, { fontStyle: '900', align: 'center', wordWrap: { width: maxW } }))
+        .setOrigin(0.5, 0)
+        .setLineSpacing(-8);
+      if (name.width > maxW) name.setScale(maxW / name.width);
+      row.add(name);
+      const iconsBottom = name.displayHeight + ICONS_H - 4;
+      this.addIcons(row, recipe, iconsBottom);
+      this.rows.push(row);
+      y += iconsBottom + ROW_GAP;
+    }
+    this.bubbleH = PAD_TOP + y - ROW_GAP + BAR_AREA;
     const top = -TAIL - this.bubbleH;
     this.bg = scene.add.image(0, top - 6, this.texture(this.bubbleH, false)).setOrigin(0.5, 0);
     this.bg.setDisplaySize(this.bubbleW + 12, this.bubbleH + TAIL + 12);
     this.bg.setInteractive({ useHandCursor: true });
     this.bg.on('pointerdown', () => this.onTap());
     this.content.add(this.bg);
-
-    recipes.forEach((recipe, i) => {
-      const row = scene.add.container(0, top + PAD_TOP + i * ROW_H);
-      const name = scene.add.text(0, 0, recipe.name, textStyle(44, p.text, { fontStyle: '900' })).setOrigin(0.5, 0);
-      const maxW = this.bubbleW - 40;
-      if (name.width > maxW) name.setScale(maxW / name.width);
-      row.add(name);
-      this.addIcons(row, recipe, 108);
+    for (const row of this.rows) {
+      row.y += top + PAD_TOP;
       this.content.add(row);
-      this.rows.push(row);
-    });
+    }
     this.patience.setPosition(0, -TAIL - BAR_AREA / 2 - 4);
     this.patience.set(1);
   }

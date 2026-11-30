@@ -488,7 +488,7 @@ Prova con un bot che gioca con input veri (tocchi e pressioni) nel dev server: c
 
 ### M8: menu del bar
 
-Stato: **da fare** (dopo M7).
+Stato: **fatta** (30/11/2026).
 
 Contenuto:
 - **Tutto su una schermata**: due file di postazioni più piccole e sotto lo scaffale con 4 contenitori (tazzina, tazza grande, vetro, piattino). Le file si calcolano dalla lista di postazioni del tema; una postazione può occupare due caselle (`span`).
@@ -499,3 +499,10 @@ Contenuto:
 - **Rinviati** (non si fanno ora): aperitivo e fasce orarie, shakerato, latte macchiato, corretto, spremuta, orzo.
 
 Verifica: test delle nuove ricette, della `pick` e degli ordini doppi; validazione dei temi (bar e bubbletea); turno completo nel dev server a misura telefono e desktop con screenshot; commit, push, workflow Pages verde. Il README ("Come creare un nuovo tema") si aggiorna con i nuovi campi del formato.
+
+Come è andata (M8):
+- Postazioni del bar in due file: Espresso, Latte, Acqua calda; Cacao e la Vetrina (larga due caselle) con cornetto vuoto, alla crema, alla marmellata e al cioccolato. Scaffale: tazzina, tazza grande, vetro, piattino. Tazza grande e vetro passano da 400 a 370 px di altezza per stare nello spazio di lavoro più basso.
+- Ricette: ristretto 15 ± 4 ml, caffè 25 ± 5, caffè lungo 40 ± 6 (tutte in tazzina: la banda bersaglio segue il cliente più urgente, o quello del fumetto toccato); caffè americano (espresso + acqua calda fino a 150 ± 14 ml, ordine libero); marocchino (la ricetta di prova di M1, ora nel tema senza cambiare il motore); quattro cornetti (piattino + un pezzo, tolleranza 0).
+- Ordini doppi: probabilità dal 15% al 40% durante il turno, pazienza × 1,5 per l'ordine doppio, mancia per ogni cosa servita. I cornetti si ordinano solo insieme a una bevanda. `version` del tema bar: 3.
+- Motore: interazione `pick` e vista `PickStation`, `span` delle postazioni con il layout calcolato in `engine/ui/layout.ts` (`stationsLayout`), ingredienti `layer: 'item'` disegnati sul contenitore, nomi lunghi nel fumetto su due righe, scontrino con la seconda cosa dell'ordine su una riga a parte. Il tema bubbletea non è cambiato (tre postazioni: resta la fila grande).
+

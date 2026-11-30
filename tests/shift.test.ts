@@ -25,12 +25,31 @@ function planOf(...rows: [string, string[], number, number][]): CustomerOrder[] 
 
 describe('generateShiftPlan', () => {
   const plan = generateShiftPlan(theme, mulberry32(123));
-  it('has the configured number of customers from the pool, one item each in the bar', () => {
+  it('has the configured number of customers: a drink each, sometimes a pastry too', () => {
     expect(plan).toHaveLength(12);
     for (const o of plan) {
-      expect(o.items).toHaveLength(1);
       expect(theme.shift.recipePool).toContain(o.items[0]);
+      expect(o.items.length).toBeLessThanOrEqual(2);
+      if (o.items[1]) expect(theme.shift.extraItem!.pool).toContain(o.items[1]);
     }
+  });
+  it('double orders get more patience and come more often late in the shift', () => {
+    let early = 0;
+    let late = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const p = generateShiftPlan(theme, mulberry32(seed));
+      early += p.slice(0, 4).filter((o) => o.items.length > 1).length;
+      late += p.slice(-4).filter((o) => o.items.length > 1).length;
+      for (const o of p) {
+        const type = theme.customers.find((c) => c.id === o.customerType)!;
+        const base = o.patienceSec / type.patienceMul;
+        const p01 = o.index / (p.length - 1);
+        const expected = theme.shift.patienceSec.start + (theme.shift.patienceSec.end - theme.shift.patienceSec.start) * p01;
+        expect(base / expected).toBeCloseTo(o.items.length > 1 ? 1.5 : 1, 1);
+      }
+    }
+    expect(late).toBeGreaterThan(early * 1.5);
+    expect(early).toBeGreaterThan(0);
   });
   it('patience shrinks during the shift (speed goes up)', () => {
     const base = (i: number) => plan[i].patienceSec / theme.customers.find((c) => c.id === plan[i].customerType)!.patienceMul;

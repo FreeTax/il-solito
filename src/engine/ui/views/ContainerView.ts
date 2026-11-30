@@ -26,6 +26,9 @@ export class ContainerView extends Phaser.GameObjects.Container {
   private spilled = 0;
   private spillColor = 0x000000;
   private time = 0;
+  /** Solid pieces (layer 'item') sitting in the container, rebuilt when they change. */
+  private items: Phaser.GameObjects.Image[] = [];
+  private itemsKey = '';
 
   constructor(
     scene: Phaser.Scene,
@@ -110,12 +113,18 @@ export class ContainerView extends Phaser.GameObjects.Container {
     let prevIngredient: string | null = null;
     let topLevel = 0;
     let topColor = 0;
-    let cocoaUnits = 0;
+    // Dustings (e.g. cocoa) stay at the level where they fell: on the bottom, or on top.
+    const dust: { units: number; color: number; level: number; seed: number }[] = [];
+    const pieces: string[] = [];
     for (const seg of drink.segments) {
       const ing = this.ingredients.get(seg.ingredient);
       if (!ing) continue;
+      if (ing.layer === 'item') {
+        for (let k = 0; k < Math.round(seg.amount); k++) pieces.push(ing.icon);
+        continue;
+      }
       if (ing.unit === 'unit' && (ing.volumePerUnit ?? 0) === 0) {
-        cocoaUnits += seg.amount;
+        dust.push({ units: seg.amount, color: ing.color, level: Math.min(seg.levelAfter, this.def.capacity), seed: dust.length * 97 });
         continue;
       }
       const level = Math.min(seg.levelAfter, this.def.capacity);
@@ -143,14 +152,14 @@ export class ContainerView extends Phaser.GameObjects.Container {
       g.fillEllipse(cx, ys + wobble, w, Math.max(8, w * 0.12));
     }
 
-    // Cocoa dusting on the surface.
-    if (cocoaUnits > 0) {
-      const ys = this.levelY(topLevel);
+    this.drawPieces(pieces);
+
+    for (const d of dust) {
+      const ys = this.levelY(d.level) - (d.level === 0 ? 6 : 0);
       const w = this.widthAt(ys) * 0.8;
-      const cocoa = [...this.ingredients.values()].find((i) => i.unit === 'unit' && (i.volumePerUnit ?? 0) === 0);
-      g.fillStyle(cocoa?.color ?? 0x7a4a32, 0.9);
-      const dots = Math.min(90, Math.round(cocoaUnits * 18));
-      for (let k = 0; k < dots; k++) {
+      g.fillStyle(d.color, 0.9);
+      const dots = Math.min(90, Math.round(d.units * 18));
+      for (let k = d.seed; k < d.seed + dots; k++) {
         const a = hash01(k * 3 + 1) * Math.PI * 2;
         const r = Math.sqrt(hash01(k * 3 + 2));
         g.fillCircle(cx + Math.cos(a) * r * (w / 2), ys + Math.sin(a) * r * Math.max(4, w * 0.05), 2.5 + hash01(k * 3 + 3) * 2.5);
@@ -191,6 +200,31 @@ export class ContainerView extends Phaser.GameObjects.Container {
     }
 
     this.drawSpill(drink);
+  }
+
+  /** Pieces stacked from the bottom of the fill area, a little offset so two of them both show. */
+  private drawPieces(keys: string[]): void {
+    const key = keys.join('|');
+    if (key === this.itemsKey) return;
+    const added = keys.length > this.items.length;
+    this.itemsKey = key;
+    for (const img of this.items) img.destroy();
+    this.items = keys.map((art, i) => {
+      const size = artSize(this.scene.textures, art);
+      const w = Math.min(this.iw * 0.9, (this.ih * 1.1 * size.w) / size.h);
+      const h = (w * size.h) / size.w;
+      const x = this.ix + this.iw / 2 + (i % 2 === 0 ? -1 : 1) * Math.min(i, 1) * this.iw * 0.12;
+      const y = this.iy + this.ih - i * h * 0.35;
+      const img = this.scene.add.image(x, y, art).setOrigin(0.5, 1).setDisplaySize(w, h);
+      this.addAt(img, this.getIndex(this.fill));
+      return img;
+    });
+    const last = this.items[this.items.length - 1];
+    if (added && last) {
+      const y = last.y;
+      last.y = y - 60;
+      this.scene.tweens.add({ targets: last, y, duration: 220, ease: 'Bounce.easeOut' });
+    }
   }
 
   /** Adds spilled liquid (ml) for the overflow effect. */

@@ -28,5 +28,20 @@
   "title.provetto.sub": "The skilled barista: customers ask for you",
   "title.re": "Re del bancone",
   "title.re.sub": "King of the counter: the whole block comes for your coffee",
-  "fx.overflow": "SPLASH!"
+  "fx.overflow": "SPLASH!",
+  "container.piattino": "Saucer",
+  "ingredient.water": "Hot water",
+  "ingredient.cornetto_vuoto": "Plain",
+  "ingredient.cornetto_crema": "Custard",
+  "ingredient.cornetto_marmellata": "Jam",
+  "ingredient.cornetto_cioccolato": "Chocolate",
+  "station.acqua": "Hot water",
+  "station.vetrina": "Pastries",
+  "recipe.ristretto.desc": "An extra-short espresso, just the heart of it",
+  "recipe.lungo.desc": "A long espresso, still in the small cup",
+  "recipe.americano.desc": "Espresso and hot water up to the line",
+  "recipe.cornetto_vuoto.desc": "A plain croissant on a saucer",
+  "recipe.cornetto_crema.desc": "A custard-filled croissant on a saucer",
+  "recipe.cornetto_marmellata.desc": "A jam-filled croissant on a saucer",
+  "recipe.cornetto_cioccolato.desc": "A chocolate-filled croissant on a saucer"
 }

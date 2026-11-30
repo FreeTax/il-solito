@@ -4,7 +4,7 @@ import type { ThemeDefinition } from '../../engine/core/types';
 import { customerArt, customers } from './customers';
 import en from './i18n/en.json';
 import it from './i18n/it.json';
-import { recipes } from './recipes';
+import { drinkIds, pastryIds, recipes } from './recipes';
 import { sounds } from './sounds';
 import { containers, ingredients, stations } from './stations';
 
@@ -14,7 +14,7 @@ for (const [path, url] of Object.entries(artFiles)) art[path.replace(/^.*\/(.+)\
 
 const barTheme: ThemeDefinition = {
   id: 'bar',
-  version: 2, // 2: M7 rush hour (12 customers, 3 seats, groups)
+  version: 3, // 2: M7 rush hour (12 customers, 3 seats, groups); 3: M8 menu
   title: 'Il Solito',
   storageNamespace: 'ilsolito',
   dailyEpoch: '2026-12-01',
@@ -45,12 +45,14 @@ const barTheme: ThemeDefinition = {
   customerArt,
   shift: {
     customers: 12,
-    recipePool: ['caffe', 'macchiato', 'cappuccino'],
+    recipePool: drinkIds,
     seats: 3,
     // Rush hour: the second half of the shift comes in groups of 2-3.
     rush: { from: 0.5, groupSize: { min: 2, max: 3 } },
     patienceSec: { start: 32, end: 22 },
     arrivalGapSec: { start: 7, end: 9 },
+    // "Un cappuccino e un cornetto": a pastry with the drink, more and more often.
+    extraItem: { pool: pastryIds, chance: { start: 0.15, end: 0.4 }, patienceBonus: 0.5 },
   },
   scoring: {
     acceptableFactor: 2, baseTipCents: 30, tipRoundCents: 10, happyMinPatience: 0.25,

@@ -12,7 +12,7 @@ import { formatMoney, t } from '../text';
 import { TextButton } from '../views/TextButton';
 
 const PAPER_W = 860;
-const COLS = 30; // characters per receipt line
+const COLS = 34; // characters per receipt line
 const SHARE_ROW_Y = 1590;
 
 /** End of shift: the bar receipt with drinks, mistakes, tips and the title, plus sharing. */
@@ -102,13 +102,15 @@ export class ReceiptScene extends Phaser.Scene {
     if (!s.complete) line(t('receipt.unfinished'), 30, p.bad, true, 'center');
     y += 6;
     rule();
+    // One line per customer: the drink and the tip (or what went wrong); a second thing in the
+    // order goes on its own line. Colour = outcome. A long receipt is scaled down to fit (below).
+    const size = 34;
     for (const r of s.orders) {
       const names = r.items.map((id) => this.theme.recipes.find((x) => x.id === id)?.name ?? id);
-      const name = names.length > 1 ? `${names[0].slice(0, 8)}+${names.length - 1}` : names[0] ?? '';
-      const outcome = t(`receipt.outcome.${r.outcome}`);
-      const tip = r.tipCents > 0 ? formatMoney(r.tipCents) : '-';
+      const right = r.tipCents > 0 ? formatMoney(r.tipCents) : t(`receipt.outcome.${r.outcome}`);
       const color = r.outcome === 'perfect' ? p.good : r.outcome === 'acceptable' ? p.text : p.bad;
-      line(cols(`${name.padEnd(11).slice(0, 11)} ${outcome}`, tip), 34, color);
+      line(cols((names[0] ?? '').slice(0, COLS - right.length - 1), right), size, color);
+      for (const more of names.slice(1)) line(`  + ${more}`.slice(0, COLS), size, color);
     }
     rule();
     line(cols(t('receipt.served'), `${s.served}/${summaryCustomers(this.theme, s)}`), 34, p.text, true);
@@ -139,10 +141,15 @@ export class ReceiptScene extends Phaser.Scene {
       g.fillTriangle(x, bottom, x + tooth, bottom, x + tooth / 2, bottom + 18);
     }
 
+    // Many double orders make a long receipt: shrink the paper so the buttons below still fit.
+    const maxBottom = GAME_H - 80 - 175 - 110;
+    const k = bottom > maxBottom ? maxBottom / bottom : 1;
+    paper.setScale(k);
+
     // Print it: the paper slides down from the top.
-    paper.y = -(bottom + 40);
+    paper.y = -(bottom * k + 40);
     this.tweens.add({ targets: paper, y: 0, duration: 750, ease: 'Cubic.easeOut' });
-    return bottom;
+    return bottom * k;
   }
 
   /** Must start navigator.share() synchronously from the tap: uses the PNG rendered on open. */
