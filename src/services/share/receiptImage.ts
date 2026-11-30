@@ -3,7 +3,7 @@
 // ShiftSummary from engine/core, the theme (title, palette, drink names) and a `t` function.
 
 import { fnv1a32, mulberry32 } from '../../engine/core/rng';
-import { formatDateKey } from '../../engine/core/summary';
+import { formatDateKey, recordAt, summaryCustomers } from '../../engine/core/summary';
 import type { Lang, OrderRecord, ShiftSummary, ThemeDefinition } from '../../engine/core/types';
 import { canEncodePalettePng, encodePalettePng, quantize } from './pngPalette';
 import { formatEuro, receiptLabeler, type TFunction } from './receiptTexts';
@@ -70,7 +70,7 @@ function paperHeight(rows: number, complete: boolean): number {
     70 + // column header
     rows * ROW_H +
     40 + // separator
-    226 + // served, errors, total
+    272 + // served, errors, best combo, total
     150 + // squares
     330 + // title stamp
     250 + // thanks, comeback, barcode, note
@@ -167,22 +167,27 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
   // ---- One row per order ----
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
-    const name = theme.recipes.find((rc) => rc.id === r.recipe)?.name ?? r.recipe;
+    const name = r.items.map((id) => theme.recipes.find((rc) => rc.id === id)?.name ?? id).join(' + ');
     const rowTop = y;
     const nameY = rowTop + 46;
     square(ctx, left, nameY - 30, 32, OUTCOME_COLORS[r.outcome]);
     ctx.fillStyle = ink;
     ctx.textAlign = 'left';
-    ctx.font = `bold 36px ${MONO}`;
     const nameX = left + 52;
     const nameText = `${i + 1}. ${name}`;
-    ctx.fillText(nameText, nameX, nameY);
     const tipText = r.tipCents > 0 ? money(r.tipCents) : '—';
+    ctx.font = `36px ${MONO}`;
+    const room = right - ctx.measureText(tipText).width - 40 - nameX;
+    // Orders with more than one item can be long: shrink the name to fit before the price.
+    let nameSize = 36;
+    ctx.font = `bold ${nameSize}px ${MONO}`;
+    while (nameSize > 22 && ctx.measureText(nameText).width > room) ctx.font = `bold ${--nameSize}px ${MONO}`;
+    ctx.fillText(nameText, nameX, nameY);
     ctx.font = `36px ${MONO}`;
     ctx.textAlign = 'right';
     ctx.fillText(tipText, right, nameY);
     // Dotted leader between the name and the price.
-    ctx.font = `bold 36px ${MONO}`;
+    ctx.font = `bold ${nameSize}px ${MONO}`;
     const from = nameX + ctx.measureText(nameText).width + 14;
     ctx.font = `36px ${MONO}`;
     const to = right - ctx.measureText(tipText).width - 14;
@@ -201,9 +206,11 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
   dashed(ctx, left, right, y, ink);
   y += 58;
   ctx.font = `30px ${MONO}`;
-  kv(ctx, label('receipt.served'), `${summary.served}/${theme.shift.customers}`, left, right, y);
+  kv(ctx, label('receipt.served'), `${summary.served}/${summaryCustomers(theme, summary)}`, left, right, y);
   y += 46;
   kv(ctx, label('receipt.errors'), String(summary.errors), left, right, y);
+  y += 46;
+  kv(ctx, label('receipt.combo'), String(summary.maxCombo ?? 0), left, right, y);
   y += 30;
   dashed(ctx, left, right, y, ink, true);
   y += 64;
@@ -214,12 +221,12 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
 
   // ---- Outcome squares (same as the share text) ----
   y += 50;
-  const n = theme.shift.customers;
+  const n = summaryCustomers(theme, summary);
   const gap = 12;
   const size = Math.min(56, Math.floor((right - left - gap * (n - 1)) / n));
   const rowW = n * size + (n - 1) * gap;
   for (let i = 0; i < n; i++) {
-    const o = rows[i]?.outcome ?? 'empty';
+    const o = recordAt(summary, i)?.outcome ?? 'empty';
     square(ctx, mid - rowW / 2 + i * (size + gap), y, size, OUTCOME_COLORS[o]);
   }
   y += size + 44;

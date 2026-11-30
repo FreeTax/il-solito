@@ -6,7 +6,7 @@ import { formatEuro, RECEIPT_TEXTS, receiptLabeler, receiptShareText, type TFunc
 import theme from '../src/themes/bar';
 
 const rec = (outcome: OrderRecord['outcome'], tipCents: number): OrderRecord => ({
-  recipe: 'caffe', customerType: 'pensionato', outcome, accuracy: 1, tipCents, reaction: 'happy', timeMs: 3000,
+  items: ['caffe'], customerType: 'pensionato', outcome, accuracy: 1, tipCents, reaction: 'happy', timeMs: 3000,
 });
 const records = [rec('perfect', 40), rec('acceptable', 10), rec('wrong', 0), rec('timeout', 0), ...Array.from({ length: 6 }, () => rec('perfect', 30))];
 
@@ -37,13 +37,13 @@ describe('share text with labels', () => {
   it('daily, Italian', () => {
     const s = buildSummary(theme, 'daily', '2026-12-03', 3, records, true);
     const txt = receiptShareText(theme, s, { t: themeT('it'), lang: 'it' }).replace(/[\u00a0\u202f]/g, ' ');
-    expect(txt.split('\n')).toEqual(['Il Solito #3 ☕ 03/12/2026', '🟩🟨🟥⬛🟩🟩🟩🟩🟩🟩', `Mance 2,30 € · ${theme.i18n.it[s.titleKey]}`]);
+    expect(txt.split('\n')).toEqual(['Il Solito #3 ☕ 03/12/2026', '🟩🟨🟥⬛🟩🟩🟩🟩🟩🟩⬜⬜', `Mance 2,30 € · ${theme.i18n.it[s.titleKey]}`]);
   });
 
   it('free shift, English, title stays Italian, optional url', () => {
     const s = buildSummary(theme, 'free', '2026-12-03', 3, records.slice(0, 3), false);
     const txt = receiptShareText(theme, s, { t: themeT('en'), lang: 'en', url: 'https://example.org' });
-    expect(txt.split('\n')).toEqual(['Il Solito ☕ Free shift', '🟩🟨🟥⬜⬜⬜⬜⬜⬜⬜', 'Tips €0.50 · Stagista', 'https://example.org']);
+    expect(txt.split('\n')).toEqual(['Il Solito ☕ Free shift', '🟩🟨🟥⬜⬜⬜⬜⬜⬜⬜⬜⬜', 'Tips €0.50 · Stagista', 'https://example.org']);
   });
 
   it('file names', () => {

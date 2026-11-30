@@ -1,98 +1,172 @@
-// Speech bubble with the order: drink name (never translated), short translated description,
-// and icons for the container and each step (optional steps faded).
+// Speech bubble with a customer's order: for each item the drink name (never translated) and
+// icons for the container and each step (optional steps faded), plus the patience bar.
+// Origin = the tip of the tail, which points down at the customer's head. Tapping the bubble
+// calls onTap (the scene shows the translated descriptions and focuses this customer).
 
 import Phaser from 'phaser';
 import '../phaserExtras';
-import type { RecipeDef, ThemeDefinition } from '../../core/types';
+import type { Outcome, RecipeDef, ThemeDefinition } from '../../core/types';
 import { artSize } from '../art';
 import { canvasTexture, hex, textStyle } from '../draw';
-import { t } from '../text';
+import { PatienceBar } from './PatienceBar';
 
-export const BUBBLE_W = 520;
-export const BUBBLE_H = 360;
+const ROW_H = 118;
+const PAD_TOP = 16;
+const BAR_AREA = 46;
+const TAIL = 30;
 
 export class OrderBubble extends Phaser.GameObjects.Container {
   private readonly content: Phaser.GameObjects.Container;
+  private bg: Phaser.GameObjects.Image | null = null;
+  private rows: Phaser.GameObjects.Container[] = [];
+  private bubbleH = 0;
+  private focused = false;
+  readonly patience: PatienceBar;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, private readonly theme: ThemeDefinition) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    private readonly theme: ThemeDefinition,
+    private readonly bubbleW: number,
+    private readonly onTap: () => void,
+  ) {
     super(scene, x, y);
-    const p = theme.palette;
-    const key = canvasTexture(scene.textures, 'order_bubble', BUBBLE_W + 60, BUBBLE_H + 20, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
-      ctx.beginPath();
-      ctx.roundRect(66, 14, BUBBLE_W - 6, BUBBLE_H - 6, 40);
-      ctx.fill();
-      ctx.fillStyle = hex(p.paper);
-      ctx.strokeStyle = hex(p.text);
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.roundRect(63, 4, BUBBLE_W - 6, BUBBLE_H - 6, 40);
-      ctx.fill();
-      ctx.stroke();
-      // Tail pointing at the customer on the left.
-      ctx.beginPath();
-      ctx.moveTo(66, BUBBLE_H * 0.55);
-      ctx.lineTo(6, BUBBLE_H * 0.78);
-      ctx.lineTo(66, BUBBLE_H * 0.72);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillRect(62, BUBBLE_H * 0.55 + 4, 8, BUBBLE_H * 0.17 - 8);
-    });
-    const bg = scene.add.image(-30, 0, key).setDisplaySize(BUBBLE_W + 60, BUBBLE_H + 20);
     this.content = scene.add.container(0, 0);
-    this.add([bg, this.content]);
+    this.patience = new PatienceBar(scene, 0, 0, bubbleW - 56, theme.palette, 20);
+    this.add([this.content, this.patience]);
     this.setVisible(false);
     scene.add.existing(this);
   }
 
-  setOrder(recipe: RecipeDef): void {
+  private texture(h: number, focused: boolean): string {
+    const p = this.theme.palette;
+    const w = this.bubbleW;
+    return canvasTexture(this.scene.textures, `bubble_${w}x${h}_${focused ? 1 : 0}`, w + 12, h + TAIL + 12, (ctx) => {
+      const body = () => {
+        ctx.beginPath();
+        ctx.roundRect(6, 6, w, h, 34);
+        ctx.moveTo(w / 2 - 26 + 6, h + 4);
+        ctx.lineTo(w / 2 + 6, h + TAIL + 4);
+        ctx.lineTo(w / 2 + 26 + 6, h + 4);
+      };
+      ctx.save();
+      ctx.translate(4, 8);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      body();
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = hex(p.paper);
+      ctx.strokeStyle = hex(focused ? p.accent : p.text);
+      ctx.lineWidth = focused ? 9 : 6;
+      ctx.lineJoin = 'round';
+      body();
+      ctx.fill();
+      ctx.stroke();
+      // Hide the outline where the tail joins the body.
+      ctx.fillRect(w / 2 - 22 + 6, h, 44, 10);
+    });
+  }
+
+  setOrder(recipes: RecipeDef[]): void {
     const scene = this.scene;
     const p = this.theme.palette;
     this.content.removeAll(true);
-    const top = -BUBBLE_H / 2;
-    const name = scene.add.text(0, top + 26, recipe.name, textStyle(68, p.text, { fontStyle: '900' })).setOrigin(0.5, 0);
-    const desc = scene.add
-      .text(0, top + 108, t(recipe.descKey), textStyle(28, p.text, { align: 'center', wordWrap: { width: BUBBLE_W - 70 } }))
-      .setOrigin(0.5, 0)
-      .setAlpha(0.75);
-    this.content.add([name, desc]);
+    this.rows = [];
+    this.bubbleH = PAD_TOP + recipes.length * ROW_H + BAR_AREA;
+    this.focused = false;
+    this.bg?.destroy();
+    const top = -TAIL - this.bubbleH;
+    this.bg = scene.add.image(0, top - 6, this.texture(this.bubbleH, false)).setOrigin(0.5, 0);
+    this.bg.setDisplaySize(this.bubbleW + 12, this.bubbleH + TAIL + 12);
+    this.bg.setInteractive({ useHandCursor: true });
+    this.bg.on('pointerdown', () => this.onTap());
+    this.content.add(this.bg);
 
-    // Icons row: container, then each step.
-    const container = this.theme.containers.find((c) => c.id === recipe.container);
+    recipes.forEach((recipe, i) => {
+      const row = scene.add.container(0, top + PAD_TOP + i * ROW_H);
+      const name = scene.add.text(0, 0, recipe.name, textStyle(44, p.text, { fontStyle: '900' })).setOrigin(0.5, 0);
+      const maxW = this.bubbleW - 40;
+      if (name.width > maxW) name.setScale(maxW / name.width);
+      row.add(name);
+      this.addIcons(row, recipe, 108);
+      this.content.add(row);
+      this.rows.push(row);
+    });
+    this.patience.setPosition(0, -TAIL - BAR_AREA / 2 - 4);
+    this.patience.set(1);
+  }
+
+  private addIcons(row: Phaser.GameObjects.Container, recipe: RecipeDef, bottomY: number): void {
+    const scene = this.scene;
     const icons: { key: string; h: number; alpha: number }[] = [];
-    if (container) icons.push({ key: container.art, h: 92, alpha: 1 });
+    const container = this.theme.containers.find((c) => c.id === recipe.container);
+    if (container) icons.push({ key: container.art, h: 56, alpha: 1 });
     for (const step of recipe.steps) {
       const ing = this.theme.ingredients.find((i) => i.id === step.ingredient);
-      if (ing) icons.push({ key: ing.icon, h: 66, alpha: step.optional ? 0.4 : 1 });
+      if (ing) icons.push({ key: ing.icon, h: 42, alpha: step.optional ? 0.4 : 1 });
     }
     const sizes = icons.map((i) => {
       const s = artSize(scene.textures, i.key);
       return { ...i, w: (s.w / s.h) * i.h };
     });
-    const gap = 18;
-    const plus = 26;
-    const totalW = sizes.reduce((a, s) => a + s.w, 0) + gap * (sizes.length - 1) + plus;
+    const gap = 10;
+    const plus = 18;
+    let totalW = sizes.reduce((a, s) => a + s.w, 0) + gap * (sizes.length - 1) + plus;
+    const scale = Math.min(1, (this.bubbleW - 40) / totalW);
+    totalW *= scale;
     let x = -totalW / 2;
-    const rowY = BUBBLE_H / 2 - 40;
     sizes.forEach((s, i) => {
-      const img = scene.add.image(x + s.w / 2, rowY, s.key).setOrigin(0.5, 1).setDisplaySize(s.w, s.h).setAlpha(s.alpha);
-      this.content.add(img);
-      x += s.w + gap;
+      const w = s.w * scale;
+      const img = scene.add.image(x + w / 2, bottomY, s.key).setOrigin(0.5, 1).setDisplaySize(w, s.h * scale).setAlpha(s.alpha);
+      row.add(img);
+      x += w + gap * scale;
       if (i === 0) {
-        const arrow = scene.add.text(x + plus / 2 - gap / 2, rowY - 40, '›', textStyle(56, p.text, { fontStyle: '900' })).setOrigin(0.5);
-        this.content.add(arrow);
-        x += plus;
+        const arrow = scene.add.text(x + (plus * scale) / 2 - (gap * scale) / 2, bottomY - 24, '›', textStyle(40, this.theme.palette.text, { fontStyle: '900' })).setOrigin(0.5);
+        row.add(arrow);
+        x += plus * scale;
       }
     });
   }
 
+  /** Marks an item as served: faded, with a tick (or a cross for a wrong one). */
+  markServed(item: number, outcome: Outcome): void {
+    const row = this.rows[item];
+    if (!row) return;
+    const p = this.theme.palette;
+    row.setAlpha(0.35);
+    const g = this.scene.add.graphics();
+    const cx = this.bubbleW / 2 - 40;
+    const cy = row.y + 34;
+    g.fillStyle(outcome === 'wrong' ? p.bad : p.good, 1).fillCircle(cx, cy, 24);
+    g.lineStyle(7, 0xffffff, 1);
+    if (outcome === 'wrong') {
+      g.lineBetween(cx - 9, cy - 9, cx + 9, cy + 9).lineBetween(cx + 9, cy - 9, cx - 9, cy + 9);
+    } else {
+      g.beginPath();
+      g.moveTo(cx - 11, cy + 1);
+      g.lineTo(cx - 3, cy + 9);
+      g.lineTo(cx + 12, cy - 9);
+      g.strokePath();
+    }
+    this.content.add(g);
+    this.scene.tweens.add({ targets: g, scale: { from: 0.3, to: 1 }, duration: 220, ease: 'Back.easeOut' });
+  }
+
+  setFocused(on: boolean): void {
+    if (on === this.focused || !this.bg) return;
+    this.focused = on;
+    this.bg.setTexture(this.texture(this.bubbleH, on));
+  }
+
   show(): void {
+    this.scene.tweens.killTweensOf(this);
     this.setVisible(true).setScale(0.2).setAlpha(1);
     this.scene.tweens.add({ targets: this, scale: 1, duration: 320, ease: 'Back.easeOut' });
   }
 
   hide(): void {
+    this.scene.tweens.killTweensOf(this);
     this.scene.tweens.add({ targets: this, scale: 0.4, alpha: 0, duration: 180, ease: 'Quad.easeIn', onComplete: () => this.setVisible(false) });
   }
 }

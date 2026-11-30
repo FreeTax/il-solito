@@ -23,7 +23,19 @@ export function buildSummary(
     score,
     titleKey: shiftTitle(score, theme.titles).key,
     complete,
+    customers: theme.shift.customers,
+    maxCombo: records.reduce((m, r) => Math.max(m, r.combo ?? 0), 0),
   };
+}
+
+/** Planned customers of a summary (older saved summaries do not store it). */
+export function summaryCustomers(theme: ThemeDefinition, s: ShiftSummary): number {
+  return s.customers ?? theme.shift.customers;
+}
+
+/** Customer i's record, or undefined if they were not reached (records are matched by plan index). */
+export function recordAt(s: ShiftSummary, i: number): OrderRecord | undefined {
+  return s.orders.find((r, k) => (r.index ?? k) === i);
 }
 
 export const OUTCOME_EMOJI: Record<OrderRecord['outcome'], string> = {
@@ -56,8 +68,8 @@ export function shareText(theme: ThemeDefinition, s: ShiftSummary, labels: Share
     s.mode === 'daily'
       ? `${theme.title} #${s.dayNumber} ${theme.shareEmoji} ${formatDateKey(s.dateKey)}`
       : `${theme.title} ${theme.shareEmoji} ${labels.freeMode}`;
-  const squares = Array.from({ length: theme.shift.customers }, (_, i) => {
-    const r = s.orders[i];
+  const squares = Array.from({ length: summaryCustomers(theme, s) }, (_, i) => {
+    const r = recordAt(s, i);
     return r ? OUTCOME_EMOJI[r.outcome] : '⬜';
   }).join('');
   const lines = [header, squares, `${labels.tips} ${labels.money} · ${labels.title}`];

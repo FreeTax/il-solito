@@ -37,16 +37,12 @@ export function connectGameEvents(theme: ThemeDefinition, services: Services, bu
     mode = e.mode;
     analytics.track({ name: 'shift_start', mode: e.mode, dayNumber: e.mode === 'daily' ? dayNumber(e.dateKey, theme.dailyEpoch) : undefined });
   });
-  on('drink:served', (e) =>
+  on('order:done', (e) =>
     analytics.track({
-      name: 'order_result', mode, index: e.order.index, recipe: e.record.recipe, outcome: e.record.outcome,
+      name: 'order_result', mode, index: e.order.index, items: e.record.items, outcome: e.record.outcome,
       accuracy: e.record.accuracy, tipCents: e.record.tipCents, timeMs: e.record.timeMs,
     }),
   );
-  on('customer:reaction', (e) => {
-    if (!e.timeout) return;
-    analytics.track({ name: 'order_result', mode, index: e.order.index, recipe: e.order.recipe, outcome: 'timeout', accuracy: 0, tipCents: 0, timeMs: e.order.patienceSec * 1000 });
-  });
   on('shift:end', ({ summary: s }) =>
     analytics.track({
       name: 'shift_end', mode: s.mode, complete: s.complete, score: s.score, served: s.served,

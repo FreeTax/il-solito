@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
+import { bandCandidate } from '../../core/assign';
 import { dailySeed, dayNumber, romeDateKey } from '../../core/daily';
 import { addIngredient, emptyDrink, selectContainer } from '../../core/drink';
 import { gameEvents } from '../../core/events';
 import { pourFinished, pourStep, rampFactor, releasePour, startPour, type PourState } from '../../core/pour';
 import { mulberry32, randomSeed } from '../../core/rng';
-import { generateShiftPlan, ShiftController } from '../../core/shift';
+import { generateShiftPlan, ShiftController, type SeatedCustomer } from '../../core/shift';
 import { buildSummary } from '../../core/summary';
 import { targetBand } from '../../core/targets';
 import type {
@@ -13,15 +14,14 @@ import type {
 } from '../../core/types';
 import { getContext } from '../context';
 import type { GameStartData, ReceiptStartData } from '../sceneData';
-import { mix, textStyle } from '../draw';
+import { mix, panelTexture, textStyle } from '../draw';
 import { Particles, popText } from '../fx';
 import { GAME_W, LAYOUT } from '../layout';
 import { formatMoney, t } from '../text';
 import { ContainerView } from '../views/ContainerView';
 import { CustomerView } from '../views/CustomerView';
 import { Hud } from '../views/Hud';
-import { BUBBLE_H, OrderBubble } from '../views/OrderBubble';
-import { PatienceBar } from '../views/PatienceBar';
+import { OrderBubble } from '../views/OrderBubble';
 import { RoundButton } from '../views/RoundButton';
 import { ShelfView } from '../views/ShelfView';
 import { StationCard } from '../views/StationCard';
@@ -35,9 +35,18 @@ interface ActivePour {
   state: PourState;
 }
 
-const ARRIVE_WALK_MS = 600;
+/** One place at the counter: where it is, its bubble, and the customer standing there. */
+interface Seat {
+  x: number;
+  bubble: OrderBubble;
+  view: CustomerView | null;
+  customer: SeatedCustomer | null;
+}
 
-/** The bar: counter with the customer on top, work spot, stations and container shelf below. */
+const ARRIVE_WALK_MS = 600;
+const INFO_MS = 3200;
+
+/** The bar: counter with the customers on top, work spot, stations and container shelf below. */
 export class GameScene extends Phaser.Scene {
   private theme!: ThemeDefinition;
   private ingredients = new Map<Id, IngredientDef>();
@@ -51,11 +60,11 @@ export class GameScene extends Phaser.Scene {
   private serveBtn!: RoundButton;
   private trashBtn!: RoundButton;
   private hintText!: Phaser.GameObjects.Text;
-  private bubble!: OrderBubble;
-  private patience!: PatienceBar;
-  private customerName!: Phaser.GameObjects.Text;
+  private info!: Phaser.GameObjects.Container;
   private hud!: Hud;
-  private customer: CustomerView | null = null;
+  private seats: Seat[] = [];
+  /** Plan index of the customer the player tapped: the target band follows their order. */
+  private focus: number | null = null;
   private overflowAnnounced = false;
   private steamMs = 0;
 
@@ -87,7 +96,8 @@ export class GameScene extends Phaser.Scene {
     this.drink = emptyDrink();
     this.cup = null;
     this.pour = null;
-    this.customer = null;
+    this.seats = [];
+    this.focus = null;
     this.overflowAnnounced = false;
     this.tipsCents = 0;
     this.ended = false;
@@ -127,63 +137,83 @@ export class GameScene extends Phaser.Scene {
   private startShift(): void {
     const plan = generateShiftPlan(this.theme, mulberry32(this.seed));
     this.shift = new ShiftController(this.theme, plan, {
-      onArrive: (o) => this.onCustomerArrive(o),
-      onOrder: (o) => this.onCustomerOrder(o),
-      onServed: (o, r, e) => this.onServed(o, r, e),
-      onTimeout: (o, r) => this.onTimeout(o, r),
-      onLeft: (o) => this.onCustomerLeft(o),
+      onQueue: (q) => this.hud.setQueue(q.map((o) => this.customerType(o).look)),
+      onArrive: (c) => this.onCustomerArrive(c),
+      onOrder: (c) => this.onCustomerOrder(c),
+      onItemServed: (c, item, e) => this.onItemServed(c, item, e),
+      onDone: (c, r) => this.onCustomerDone(c, r),
+      onLeft: (c) => this.onCustomerLeft(c),
       onEnd: (records) => this.onShiftEnd(records),
     });
-    this.hud.setCustomer(1, plan.length);
+    this.hud.setCustomer(0, plan.length);
     this.hud.setTips(0);
     popText(this, GAME_W / 2, 480, t('ui.open'), 84, this.theme.palette.textLight, { hold: 900 });
     gameEvents.emit('shift:start', { mode: this.mode, dateKey: this.dateKey, plan });
   }
 
-  private onCustomerArrive(order: CustomerOrder): void {
-    const type = this.theme.customers.find((c) => c.id === order.customerType)!;
-    this.customer?.destroy();
-    this.customer = new CustomerView(this, -260, LAYOUT.customerY, this.theme.customerArt, type).setDepth(2);
-    this.customer.walkIn(LAYOUT.customerX, ARRIVE_WALK_MS);
-    this.hud.setCustomer(order.index + 1, this.shift.plan.length);
-    this.customerName.setText(t(type.nameKey));
-    gameEvents.emit('customer:arrive', { order });
+  private customerType(o: CustomerOrder) {
+    return this.theme.customers.find((c) => c.id === o.customerType)!;
   }
 
-  private onCustomerOrder(order: CustomerOrder): void {
-    const recipe = this.theme.recipes.find((r) => r.id === order.recipe)!;
-    this.bubble.setOrder(recipe);
-    this.bubble.show();
-    this.patience.setVisible(true);
-    this.customerName.setVisible(true);
-    if (order.index === this.shift.plan.length - 1) this.hint('ui.lastCustomer');
-    gameEvents.emit('customer:order', { order });
+  private seatOf(c: SeatedCustomer): Seat {
+    return this.seats[c.seat];
   }
 
-  private onServed(order: CustomerOrder, record: OrderRecord, evaluation: EvaluationResult): void {
-    this.hideOrder();
-    this.showResult(evaluation);
-    this.customer?.react(record.reaction);
-    this.customer?.walkOut(GAME_W + 260, 650, 700);
-    gameEvents.emit('drink:served', { order, record, evaluation });
-    gameEvents.emit('customer:reaction', { order, reaction: record.reaction, timeout: false });
-    if (record.tipCents > 0) this.giveTip(record.tipCents);
+  private onCustomerArrive(c: SeatedCustomer): void {
+    const seat = this.seatOf(c);
+    seat.view?.destroy();
+    const fromLeft = seat.x <= GAME_W / 2;
+    seat.view = new CustomerView(this, fromLeft ? -260 : GAME_W + 260, LAYOUT.customerY, this.theme.customerArt, c.type).setDepth(2);
+    seat.view.setScale(this.customerScale());
+    seat.view.walkIn(seat.x, ARRIVE_WALK_MS);
+    seat.customer = c;
+    this.hud.setCustomer(c.order.index + 1, this.shift.plan.length);
+    gameEvents.emit('customer:arrive', { order: c.order });
+  }
+
+  private onCustomerOrder(c: SeatedCustomer): void {
+    const seat = this.seatOf(c);
+    seat.bubble.setOrder(c.recipes);
+    seat.bubble.show();
+    if (c.order.index === 0) this.time.delayedCall(700, () => this.hint('ui.bubbleHelp', 2200));
+    if (c.order.index === this.shift.plan.length - 1) this.hint('ui.lastCustomer');
+    gameEvents.emit('customer:order', { order: c.order });
+  }
+
+  private onItemServed(c: SeatedCustomer, item: number, e: EvaluationResult): void {
+    const seat = this.seatOf(c);
+    seat.bubble.markServed(item, e.outcome);
+    this.showResult(e, seat.x);
+    gameEvents.emit('drink:served', { order: c.order, recipe: c.order.items[item], evaluation: e });
+  }
+
+  private onCustomerDone(c: SeatedCustomer, record: OrderRecord): void {
+    const seat = this.seatOf(c);
+    const timeout = record.outcome === 'timeout';
+    if (this.focus === c.order.index) this.focus = null;
+    this.time.delayedCall(timeout ? 0 : 350, () => seat.bubble.hide());
+    seat.view?.react(record.reaction);
+    const toLeft = timeout || seat.x <= GAME_W / 2;
+    seat.view?.walkOut(toLeft ? -260 : GAME_W + 260, 650, timeout ? 500 : 700);
+    if (timeout) popText(this, seat.x, 420, t('result.timeout'), 52, this.theme.palette.bad, { hold: 900 });
+    gameEvents.emit('customer:reaction', { order: c.order, reaction: record.reaction, timeout });
+    gameEvents.emit('order:done', { order: c.order, record });
+    if (record.tipCents > 0) this.giveTip(record.tipCents, seat.x);
+    if ((record.combo ?? 0) >= 2) {
+      this.time.delayedCall(450, () =>
+        popText(this, seat.x, 300, t('ui.combo', { n: record.combo ?? 0 }), 54, this.theme.palette.accent, { hold: 700, angle: -4 }),
+      );
+      gameEvents.emit('combo', { combo: record.combo ?? 0 });
+    }
     gameEvents.emit('shift:progress', { mode: this.mode, dateKey: this.dateKey, records: [...this.shift.records] });
   }
 
-  private onTimeout(order: CustomerOrder, record: OrderRecord): void {
-    this.hideOrder();
-    this.customer?.react('angry');
-    this.customer?.walkOut(-260, 650, 500);
-    popText(this, LAYOUT.customerX, 420, t('result.timeout'), 64, this.theme.palette.bad, { hold: 900 });
-    gameEvents.emit('customer:reaction', { order, reaction: record.reaction, timeout: true });
-    gameEvents.emit('shift:progress', { mode: this.mode, dateKey: this.dateKey, records: [...this.shift.records] });
-  }
-
-  private onCustomerLeft(order: CustomerOrder): void {
-    this.customer?.destroy();
-    this.customer = null;
-    gameEvents.emit('customer:leave', { order });
+  private onCustomerLeft(c: SeatedCustomer): void {
+    const seat = this.seatOf(c);
+    seat.view?.destroy();
+    seat.view = null;
+    seat.customer = null;
+    gameEvents.emit('customer:leave', { order: c.order });
   }
 
   private onShiftEnd(records: OrderRecord[]): void {
@@ -196,12 +226,12 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(900, () => this.scene.start('Receipt', { summary } satisfies ReceiptStartData));
   }
 
-  private giveTip(cents: number): void {
+  private giveTip(cents: number, x: number): void {
     this.tipsCents += cents;
     const total = this.tipsCents;
-    const from = { x: LAYOUT.customerX + 60, y: 470 };
+    const from = { x: x + 40, y: 470 };
     const to = this.hud.tipsAnchor;
-    popText(this, from.x, from.y, `+${formatMoney(cents)}`, 54, 0xf2c14e, { hold: 500, rise: 30 });
+    popText(this, from.x, from.y, `+${formatMoney(cents)}`, 50, 0xf2c14e, { hold: 500, rise: 30 });
     const coin = this.add.graphics().setDepth(55);
     coin.fillStyle(this.theme.palette.text, 1).fillCircle(0, 0, 22);
     coin.fillStyle(0xf2c14e, 1).fillCircle(0, 0, 17);
@@ -221,18 +251,27 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private hideOrder(): void {
-    this.bubble.hide();
-    this.patience.setVisible(false);
-    this.customerName.setVisible(false);
+  /** Tapping a bubble: show the recipe descriptions and make the target band follow this order. */
+  private onBubbleTap(seat: Seat): void {
+    const c = seat.customer;
+    if (!c || c.phase !== 'ordering') return;
+    this.focus = c.order.index;
+    for (const s of this.seats) s.bubble.setFocused(s === seat);
+    this.showInfo(c.recipes);
+    gameEvents.emit('ui:click', {});
   }
 
-  /** The recipe the band is drawn for: only while a customer is waiting for it. */
+  /** The order the target band is drawn for (focused customer first, then the most urgent). */
   private currentRecipe(): RecipeDef | null {
-    return this.shift?.canServe ? this.shift.currentRecipe : null;
+    if (!this.shift?.canServe) return null;
+    return bandCandidate(this.drink, this.shift.candidates(), this.focus)?.recipe ?? null;
   }
 
   // ---------------------------------------------------------------- layout
+
+  private customerScale(): number {
+    return this.seats.length > 1 ? 0.86 : 1;
+  }
 
   private drawBackground(): void {
     const p = this.theme.palette;
@@ -258,7 +297,7 @@ export class GameScene extends Phaser.Scene {
     for (let y = LAYOUT.stationsTop + 70; y < 1920; y += 140) g.fillRect(0, y, GAME_W, 5);
     g.fillStyle(p.text, 1).fillRect(0, LAYOUT.stationsTop - 6, GAME_W, 8);
 
-    // The counter is drawn above the customer (depth) so the legs stay hidden.
+    // The counter is drawn above the customers (depth) so the legs stay hidden.
     const counter = this.add.graphics().setDepth(5);
     counter.fillStyle(p.counter, 1).fillRect(0, LAYOUT.counterTopY, GAME_W, LAYOUT.workTop - LAYOUT.counterTopY);
     counter.fillStyle(p.counterTop, 1).fillRect(0, LAYOUT.counterTopY, GAME_W, LAYOUT.counterFrontY - LAYOUT.counterTopY);
@@ -270,14 +309,47 @@ export class GameScene extends Phaser.Scene {
   private createCounterUi(): void {
     const p = this.theme.palette;
     this.hud = new Hud(this, GAME_W, LAYOUT.hudH, p, () => this.pause());
-    this.bubble = new OrderBubble(this, LAYOUT.bubbleX, LAYOUT.bubbleY, this.theme).setDepth(8);
-    const barY = LAYOUT.bubbleY + BUBBLE_H / 2 + 50;
-    this.patience = new PatienceBar(this, LAYOUT.bubbleX, barY, 440, p).setDepth(8).setVisible(false);
-    this.customerName = this.add
-      .text(LAYOUT.bubbleX, barY + 50, '', textStyle(32, p.text, { fontStyle: 'bold' }))
-      .setOrigin(0.5)
-      .setDepth(8)
-      .setVisible(false);
+    const n = Math.max(1, this.theme.shift.seats ?? 1);
+    const slot = GAME_W / n;
+    const bubbleW = Math.min(480, slot - 24);
+    // The bubble's tail points at the top of the customer's head.
+    const headTop = LAYOUT.customerY - this.theme.customerArt.height * 0.75 * (n > 1 ? 0.86 : 1);
+    for (let i = 0; i < n; i++) {
+      const x = slot * (i + 0.5);
+      const seat: Seat = { x, view: null, customer: null, bubble: null! };
+      seat.bubble = new OrderBubble(this, x, headTop - 6, this.theme, bubbleW, () => this.onBubbleTap(seat)).setDepth(8);
+      this.seats.push(seat);
+    }
+    this.createInfoCard();
+  }
+
+  /** The card with the translated descriptions, shown when a bubble is tapped. */
+  private createInfoCard(): void {
+    this.info = this.add.container(GAME_W / 2, LAYOUT.workTop + 24).setDepth(45).setVisible(false);
+  }
+
+  private showInfo(recipes: RecipeDef[]): void {
+    const p = this.theme.palette;
+    const w = 940;
+    const rowH = 92;
+    const h = 34 + recipes.length * rowH;
+    this.info.removeAll(true);
+    const bg = this.add.image(0, 0, panelTexture(this.textures, w, h, 28, p.paper, p.accent)).setOrigin(0.5, 0).setDisplaySize(w, h + 8);
+    this.info.add(bg);
+    recipes.forEach((r, i) => {
+      const y = 22 + i * rowH;
+      const name = this.add.text(-w / 2 + 36, y, r.name, textStyle(40, p.text, { fontStyle: '900' }));
+      const desc = this.add
+        .text(-w / 2 + 36, y + 48, t(r.descKey), textStyle(30, p.text))
+        .setAlpha(0.8);
+      if (desc.width > w - 72) desc.setScale((w - 72) / desc.width);
+      this.info.add([name, desc]);
+    });
+    this.tweens.killTweensOf(this.info);
+    this.hintText.setAlpha(0);
+    this.info.setVisible(true).setAlpha(1).setScale(0.9);
+    this.tweens.add({ targets: this.info, scale: 1, duration: 160, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: this.info, alpha: 0, delay: INFO_MS, duration: 350, onComplete: () => this.info.setVisible(false) });
   }
 
   private createWorkArea(): void {
@@ -392,7 +464,7 @@ export class GameScene extends Phaser.Scene {
     popText(this, rimX, rimY - 70, t('fx.overflow'), 110, this.theme.palette.textLight, { angle: -8, hold: 900, rise: 60 });
     this.cameras.main.shake(260, 0.006);
     this.tweens.add({ targets: this.cup, angle: { from: -7, to: 7 }, duration: 70, yoyo: true, repeat: 4, onComplete: () => this.cup?.setAngle(0) });
-    this.customer?.shock();
+    for (const s of this.seats) if (s.customer?.phase === 'ordering') s.view?.shock();
     gameEvents.emit('drink:overflow', { container: this.drink.container ?? '', ingredient: ingredient.id });
   }
 
@@ -448,23 +520,27 @@ export class GameScene extends Phaser.Scene {
       cup.destroy();
       return;
     }
+    // The cup lands on the counter next to the customer, in front of them (above the counter).
+    const x = this.seatOf(result.customer).x;
+    cup.setDepth(6);
     this.tweens.add({
       targets: cup,
-      y: LAYOUT.counterTopY + 20,
-      x: LAYOUT.customerX + 170,
-      scale: 0.55,
+      y: LAYOUT.counterFrontY + 6,
+      x: x + (x > GAME_W / 2 ? -120 : 120),
+      scale: 0.38,
       duration: 380,
       ease: 'Quad.easeOut',
       onComplete: () => this.tweens.add({ targets: cup, alpha: 0, duration: 300, delay: 500, onComplete: () => cup.destroy() }),
     });
   }
 
-  private showResult(e: EvaluationResult): void {
+  private showResult(e: EvaluationResult, x: number): void {
     const p = this.theme.palette;
     const color = e.outcome === 'perfect' ? p.good : e.outcome === 'acceptable' ? 0xf2c14e : p.bad;
-    popText(this, GAME_W / 2, LAYOUT.workTop + 150, t(`result.${e.outcome}`), 96, color, { hold: 900 });
+    const cx = Math.min(GAME_W - 220, Math.max(220, x));
+    popText(this, cx, LAYOUT.workTop + 150, t(`result.${e.outcome}`), 88, color, { hold: 900 });
     if (e.reasons.length) {
-      popText(this, GAME_W / 2, LAYOUT.workTop + 250, t(`reason.${e.reasons[0]}`), 44, p.textLight, { hold: 1000, rise: 40 });
+      popText(this, cx, LAYOUT.workTop + 245, t(`reason.${e.reasons[0]}`), 42, p.textLight, { hold: 1000, rise: 40 });
     }
   }
 
@@ -474,11 +550,11 @@ export class GameScene extends Phaser.Scene {
     this.shelf.setSelected(null);
   }
 
-  private hint(key: string): void {
+  private hint(key: string, holdMs = 1300): void {
     this.tweens.killTweensOf(this.hintText);
     this.hintText.setText(t(key)).setAlpha(1).setScale(0.8);
     this.tweens.add({ targets: this.hintText, scale: 1, duration: 160, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: this.hintText, alpha: 0, delay: 1300, duration: 400 });
+    this.tweens.add({ targets: this.hintText, alpha: 0, delay: holdMs, duration: 400 });
   }
 
   // ---------------------------------------------------------------- frame
@@ -501,10 +577,12 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dt = Math.min(delta, 50);
     if (!this.ended) this.shift.tick(dt);
-    if (this.shift.canServe) {
-      const left = this.shift.patienceLeft;
-      this.patience.set(left, dt);
-      this.customer?.setMood(left);
+    for (const seat of this.seats) {
+      const c = seat.customer;
+      if (!c || c.phase !== 'ordering') continue;
+      const left = this.shift.patienceLeft(c);
+      seat.bubble.patience.set(left, dt);
+      seat.view?.setMood(left);
     }
     this.particles.update(dt);
     this.stream.clear();

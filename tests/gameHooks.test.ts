@@ -15,8 +15,8 @@ function fakeServices() {
   return { services: { storage, audio, analytics } as unknown as Services, audio, analytics, storage };
 }
 
-const order: CustomerOrder = { index: 0, customerType: 'pensionato', recipe: 'caffe', patienceSec: 30, arrivalDelaySec: 0 };
-const record: OrderRecord = { recipe: 'caffe', customerType: 'pensionato', outcome: 'perfect', accuracy: 1, tipCents: 50, reaction: 'happy', timeMs: 2000 };
+const order: CustomerOrder = { index: 0, customerType: 'pensionato', items: ['caffe'], patienceSec: 30, arriveAtSec: 0.5, group: 0 };
+const record: OrderRecord = { index: 0, items: ['caffe'], customerType: 'pensionato', outcome: 'perfect', accuracy: 1, tipCents: 50, reaction: 'happy', timeMs: 2000 };
 
 describe('connectGameEvents', () => {
   it('plays loops and one-shots for game events', () => {
@@ -51,8 +51,10 @@ describe('connectGameEvents', () => {
     const { services, analytics } = fakeServices();
     connectGameEvents(theme, services, bus);
     bus.emit('shift:start', { mode: 'daily', dateKey: '2026-12-01', plan: [] });
-    bus.emit('drink:served', { order, record, evaluation: { outcome: 'perfect', accuracy: 1, reasons: [], steps: [] } });
+    bus.emit('drink:served', { order, recipe: 'caffe', evaluation: { outcome: 'perfect', accuracy: 1, reasons: [], steps: [] } });
+    bus.emit('order:done', { order, record });
     expect(analytics.track.mock.calls.map((c) => c[0].name)).toEqual(['shift_start', 'order_result']);
+    expect(analytics.track.mock.calls[1][0]).toMatchObject({ items: ['caffe'], outcome: 'perfect', tipCents: 50 });
     expect(analytics.track.mock.calls[0][0]).toMatchObject({ mode: 'daily', dayNumber: 1 });
   });
 });

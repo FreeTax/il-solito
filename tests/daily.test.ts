@@ -42,7 +42,7 @@ describe('daily shift determinism', () => {
     expect(new Set(days).size).toBe(days.length);
   });
   it('the first daily shift is pinned (a change here changes every player\'s day)', () => {
-    expect(planFor('2026-12-01').map((o) => `${o.customerType}:${o.recipe}`)).toMatchSnapshot();
+    expect(planFor('2026-12-01').map((o) => `${o.customerType}:${o.items.join('+')}@${o.arriveAtSec}`)).toMatchSnapshot();
   });
 });
 

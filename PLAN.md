@@ -1,6 +1,8 @@
 # Il Solito: piano del prototipo (fase 1)
 
-Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), test solo in **rete locale** per ora, default per tutte le altre decisioni. Tutte le milestone completate (M1-M6); M4 e M5 fatte in parallelo e unite con merge. Le note "Come è andata" in fondo riassumono le differenze rispetto al piano.
+Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), test solo in **rete locale** per ora, default per tutte le altre decisioni. M1-M6 completate; M4 e M5 fatte in parallelo e unite con merge. Le note "Come è andata" in fondo riassumono le differenze rispetto al piano.
+
+Dopo M6 l'utente ha approvato (30/11/2026) due milestone in più, **M7 ora di punta** e **M8 menu del bar**: sono descritte nella sezione 10. Il gioco è pubblicato su <https://freetax.github.io/il-solito/> e ogni push su `master` lo aggiorna.
 
 Principio guida: codice semplice e a bassa manutenzione. Il motore è diviso in due:
 
@@ -399,7 +401,7 @@ Mance € 3,40 · Barista provetto
 
 ## 7. Milestone
 
-Ogni milestone finisce con: `npm run typecheck`, `npm test` verdi, `npm run build` senza errori, controllo nel dev server (screenshot a dimensione telefono, 390×844, e desktop) e **un commit git locale**. Il push non è previsto: non c'è un remote.
+Ogni milestone finisce con: `npm run typecheck`, `npm test` verdi, `npm run build` senza errori, controllo nel dev server (screenshot a dimensione telefono, 390×844, e desktop) e **un commit git**. Per M1-M6 il commit era solo locale; da M7 c'è il remote pubblico `github.com/FreeTax/il-solito` e dopo ogni milestone si fa push su `master` (il workflow di GitHub Pages pubblica il sito).
 
 | # | Nome | Contenuto | Verifica |
 |---|---|---|---|
@@ -409,6 +411,8 @@ Ogni milestone finisce con: `npm run typecheck`, `npm test` verdi, `npm run buil
 | **M4** | Menu, lingue, turno del giorno | `MenuScene`, i18n it/en completo (nessuna stringa nel codice), selettore lingua, storage, modalità Turno del giorno con blocco a un tentativo e conto alla rovescia. | Test: stessa data → stessa sequenza, mezzanotte e ora legale di Roma, chiavi it/en identiche, nessun `Math.random` in core. Nel dev server: due browser diversi (Chrome e Safari) mostrano la stessa sequenza. Commit. |
 | **M5** | Scontrino condivisibile + audio | Scontrino rifinito, PNG da canvas + Web Share / download, testo emoji negli appunti; AudioManager con tutti i preset, muto; servizi no-op collegati agli eventi. | Test del testo emoji. Condivisione provata su desktop (download, appunti) e telefono via LAN (foglio di condivisione). Commit. |
 | **M6** | PWA, rifinitura, README | vite-plugin-pwa, icone, manifest; cura delle animazioni e del "cozy"; misura degli fps; README con avvio e "Come creare un nuovo tema" (passo passo con un mini tema d'esempio). | `vite build && vite preview`: offline dopo il primo caricamento (DevTools offline + ricarica). Profilo delle prestazioni con CPU rallentata 4×. Peso finale del bundle. Commit. |
+| **M7** | Ora di punta | Bancone a 3 posti, clienti a gruppi verso fine turno, coda fuori, Servi che assegna da solo, combo, ordini come lista di cose, turno da 12 clienti. Dettagli nella sezione 10. | Test del piano (deterministico, gruppi, orari), del controller a più posti (coda, assegnazione, timeout, combo), dello scontrino. Turno completo nel dev server a misura telefono e desktop, screenshot. Commit, push, workflow Pages verde. |
+| **M8** | Menu del bar | Layout "tutto su una schermata", ristretto, caffè lungo, marocchino, caffè americano (acqua calda), cornetti dalla vetrina (interazione `pick` + piattino), ordini doppi. Dettagli nella sezione 10. | Test delle nuove ricette, della `pick` e degli ordini doppi, tema bubbletea ancora valido. Turno completo nel dev server a misura telefono e desktop, screenshot. Commit, push, workflow Pages verde. |
 
 Tempo indicativo: M1 e M2 sono le più lunghe (M2 contiene la sensazione di gioco); M4-M6 sono più meccaniche.
 
@@ -445,3 +449,53 @@ D1 e D2 sono state decise dall'utente; per le altre vale il default.
 - **PWA**: `vite-plugin-pwa` (generateSW) con `injectRegister: false` e registrazione in `services/pwa.ts` (saltata in dev e in Capacitor). Verificato: ricarica offline dalla build.
 - **Numeri finali** (build `bar`): Phaser 207 KB gzip, gioco + tema + servizi 33,5 KB gzip, primo caricamento ~242 KB gzip (obiettivo ≤ 450). Precache del service worker: 18 file, ~912 KB non compressi.
 - **Prestazioni**: 60 fps stabili con CPU rallentata 4× in Chrome (emulazione telefono 393×852 @3x), anche durante versamento con traboccamento, vapore e particelle. Su un telefono vero non è stato misurato.
+
+---
+
+## 10. Fase 1b: ora di punta (M7) e menu del bar (M8)
+
+Approvate dall'utente il 30/11/2026. Si fanno in ordine, un commit (e un push) per milestone. Il motore resta generico: posti, gruppi, combo, ordini con più cose e la nuova interazione `pick` sono dati del tema.
+
+### M7: ora di punta
+
+Stato: **fatta** (30/11/2026).
+
+Contenuto:
+- **Bancone con più posti** (`shift.seats`, nel bar 3). Ogni cliente seduto ha il suo fumetto (nome della bevanda e icone; la descrizione tradotta compare toccando il fumetto) e la sua barra della pazienza, che scende anche mentre si prepara la bevanda di un altro.
+- **Gruppi verso fine turno** (`shift.rush`: da una certa frazione del turno i clienti arrivano a gruppi di 2-3).
+- **Coda fuori**: se il bancone è pieno chi arriva aspetta fuori, in una piccola fila visibile sotto la barra in alto. La sua pazienza parte solo quando si siede.
+- **Servi assegna da solo**: la bevanda va al cliente seduto che l'ha ordinata; se la vogliono in due va a chi ha meno pazienza. Se la bevanda va bene per due ordini diversi vince l'esito migliore. Una bevanda sbagliata va a chi l'ha "probabilmente" ordinata (stesso contenitore e ingredienti più simili) con esito sbagliato, e quel cliente se ne va arrabbiato.
+- **Banda bersaglio**: si disegna per l'ordine più urgente compatibile con il contenitore e gli ingredienti già versati. Toccando un fumetto si "punta" quel cliente e la banda segue il suo ordine.
+- **Combo**: clienti di fila serviti senza errori. Ogni cliente della serie dopo il primo alza la mancia (`scoring.combo`); un errore o un'attesa troppo lunga azzerano la serie. Lo scontrino mostra la combo massima.
+- **Ordini come lista di cose** (`CustomerOrder.items`): nel bar di M7 sempre una sola, M8 aggiunge gli ordini doppi. Il cliente se ne va quando ha tutto.
+- **Turno da 12 clienti**. Gli orari di arrivo sono decisi in anticipo dal seed (`arriveAtSec`), quindi il turno del giorno resta identico su ogni dispositivo. Se bancone e coda sono vuoti, il prossimo cliente entra subito invece di far aspettare il giocatore: cambia il ritmo, non la sequenza. `version` del tema passa a 2.
+
+Verifica: test del piano (stessa data → stesso piano, gruppi solo dopo `rush.from`, orari crescenti), del controller (coda che non consuma pazienza, assegnazione con parità e bevande sbagliate, ordini con più cose, timeout, combo e mance), dello scontrino e del testo condiviso; turno completo nel dev server a misura telefono e desktop con screenshot; commit, push, workflow Pages verde.
+
+Valori scelti per il bar (`themes/bar/index.ts`, `version: 2`):
+
+| Parametro | Valore | Perché |
+|---|---|---|
+| `customers` | 12 | Turno di circa un minuto e mezzo-due, come prima, ma con l'ora di punta che si sente. |
+| `seats` | 3 | Tre clienti stanno comodi sul bancone a 1080 px. |
+| `rush` | da metà turno, gruppi da 2 a 3 | La prima metà insegna, la seconda mette fretta. |
+| `patienceSec` | 32 → 22 s | Più lunga di prima (30 → 14) perché ora i clienti aspettano in parallelo. |
+| `arrivalGapSec` | 7 → 9 s tra un arrivo e l'altro | Da soli ogni 7 s all'inizio, gruppi ogni 9 s alla fine: da 1 cliente ogni 7 s a circa 1 ogni 3,6 s. |
+| `combo` | +10% di mancia per cliente di fila, massimo +50% | Premia la serie senza rendere le mance troppo diverse. |
+| Coda, motore | posti riempiti dal centro; ingresso a gruppi sfalsato di 0,6 s; con bar vuoto il prossimo entra entro 0,7 s | |
+
+Prova con un bot che gioca con input veri (tocchi e pressioni) nel dev server: con esitazioni da 0,7 s per gesto finisce il turno senza clienti persi; con esitazioni da 1,5 s (giocatore lento) perde un cliente nell'ora di punta. Su un telefono vero e con persone non è stato provato.
+
+### M8: menu del bar
+
+Stato: **da fare** (dopo M7).
+
+Contenuto:
+- **Tutto su una schermata**: due file di postazioni più piccole e sotto lo scaffale con 4 contenitori (tazzina, tazza grande, vetro, piattino). Le file si calcolano dalla lista di postazioni del tema; una postazione può occupare due caselle (`span`).
+- **Ristretto e caffè lungo** (tazzina, meno o più espresso), **marocchino** (vetro: cacao, espresso, latte fino alla linea), **caffè americano** (tazza grande: espresso + acqua calda, nuova postazione "acqua calda").
+- **Cornetti dalla vetrina**: nuova interazione generica `pick` (una postazione con più cose da prendere, ognuna aggiunge un pezzo al contenitore) e il **piattino**. Le cose prese si disegnano sul contenitore con la loro arte.
+- **Ordini doppi** come cappuccino + cornetto (`shift.extraItem`: probabilità che cresce durante il turno, pazienza in più per l'ordine doppio).
+- Tutte queste bevande sono disponibili da subito: lo sblocco arriva nella fase 2.
+- **Rinviati** (non si fanno ora): aperitivo e fasce orarie, shakerato, latte macchiato, corretto, spremuta, orzo.
+
+Verifica: test delle nuove ricette, della `pick` e degli ordini doppi; validazione dei temi (bar e bubbletea); turno completo nel dev server a misura telefono e desktop con screenshot; commit, push, workflow Pages verde. Il README ("Come creare un nuovo tema") si aggiorna con i nuovi campi del formato.

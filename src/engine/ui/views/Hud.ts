@@ -1,23 +1,35 @@
-// Top strip: customer counter on the left, total tips on the right.
+// Top strip: customer counter and the queue outside on the left, pause, total tips on the right.
 
 import Phaser from 'phaser';
 import '../phaserExtras';
-import type { ThemePalette } from '../../core/types';
+import type { CustomerLook, ThemePalette } from '../../core/types';
 import { circleTexture, textStyle } from '../draw';
 import { formatMoney, t } from '../text';
+
+/** Left edge of the queue, after the customer counter. */
+const QUEUE_X = 320;
 
 export class Hud extends Phaser.GameObjects.Container {
   private readonly customers: Phaser.GameObjects.Text;
   private readonly tips: Phaser.GameObjects.Text;
   private readonly coin: Phaser.GameObjects.Graphics;
+  private readonly queueLabel: Phaser.GameObjects.Text;
+  private readonly queueHeads: Phaser.GameObjects.Graphics;
+  private readonly queueMore: Phaser.GameObjects.Text;
+  private queueSize = 0;
 
   constructor(scene: Phaser.Scene, width: number, height: number, palette: ThemePalette, onPause?: () => void) {
     super(scene, 0, 0);
-    const style = textStyle(40, palette.textLight, { fontStyle: 'bold' });
-    this.customers = scene.add.text(36, height / 2 - 3, '', style).setOrigin(0, 0.5);
-    this.tips = scene.add.text(width - 36, height / 2 - 3, '', style).setOrigin(1, 0.5);
+    const style = textStyle(38, palette.textLight, { fontStyle: 'bold' });
+    this.customers = scene.add.text(30, height / 2 - 3, '', style).setOrigin(0, 0.5);
+    this.tips = scene.add.text(width - 30, height / 2 - 3, '', style).setOrigin(1, 0.5);
     this.coin = scene.add.graphics();
-    this.add([this.customers, this.tips, this.coin]);
+    // People waiting outside: little heads under a small label, hidden while nobody waits.
+    this.queueLabel = scene.add.text(QUEUE_X, 22, t('ui.queue'), textStyle(22, palette.textLight, { fontStyle: 'bold' })).setOrigin(0, 0.5);
+    this.queueHeads = scene.add.graphics();
+    this.queueMore = scene.add.text(0, height / 2 + 12, '', textStyle(28, palette.textLight, { fontStyle: 'bold' })).setOrigin(0, 0.5);
+    this.add([this.customers, this.tips, this.coin, this.queueLabel, this.queueHeads, this.queueMore]);
+    this.queueLabel.setVisible(false);
     if (onPause) {
       // Pause button in the middle of the strip.
       const r = 34;
@@ -37,6 +49,27 @@ export class Hud extends Phaser.GameObjects.Container {
 
   setCustomer(n: number, total: number): void {
     this.customers.setText(t('ui.customer', { n, total }));
+  }
+
+  /** Shows who waits outside (up to 3 heads, then "+n"). */
+  setQueue(looks: CustomerLook[]): void {
+    const g = this.queueHeads;
+    const y = 64;
+    g.clear();
+    const shown = looks.slice(0, 3);
+    shown.forEach((look, i) => {
+      const x = QUEUE_X + 22 + i * 46;
+      g.fillStyle(this.palette.text, 1).fillCircle(x, y, 22);
+      g.fillStyle(look.skin, 1).fillCircle(x, y, 18);
+      g.fillStyle(look.hair, 1).slice(x, y - 1, 18, Math.PI * 1.05, Math.PI * 1.95, false).fillPath();
+      g.fillStyle(this.palette.text, 1).fillCircle(x - 6, y + 4, 2.6).fillCircle(x + 6, y + 4, 2.6);
+    });
+    this.queueLabel.setVisible(looks.length > 0);
+    this.queueMore.setText(looks.length > 3 ? `+${looks.length - 3}` : '').setX(QUEUE_X + 3 * 46 + 4);
+    if (looks.length > this.queueSize) {
+      this.scene.tweens.add({ targets: this.queueHeads, y: { from: -8, to: 0 }, duration: 260, ease: 'Bounce.easeOut' });
+    }
+    this.queueSize = looks.length;
   }
 
   setTips(cents: number, bump = false): void {

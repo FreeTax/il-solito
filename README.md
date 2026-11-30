@@ -75,7 +75,11 @@ Un nuovo gioco con la stessa meccanica (gelateria, bubble tea, pizzeria al tagli
 4. **Postazioni** (`stations`): per ogni ingrediente una postazione `hold` (tieni premuto: flusso in ml/s, accelerazione, gocce dopo il rilascio) o `tap`; più **una** postazione `select` con i contenitori dello scaffale.
 5. **Ricette** (`recipes`): contenitore + passi `{ ingredient, target, tolerance }`. `measure: 'level'` vuol dire "fino alla linea" (livello totale nel contenitore), `optional: true` un passo facoltativo, `orderMatters` se l'ordine dei passi conta. Il nome della bevanda (`name`) non si traduce; la descrizione sì (`descKey`).
 6. **Clienti** (`customers` + `customerArt`): pazienza e mance relative, ricette preferite, colori e parti del disegno (capelli, accessori). L'esempio riusa le figure del bar per restare piccolo.
-7. **Turno, punteggio, titoli, suoni, palette**: `shift` (numero di clienti, ricette possibili, pazienza dall'inizio alla fine del turno), `scoring`, `titles` (con `.sub` nei testi), `sounds` (id → preset sintetico, vedi `src/services/audio/README.md`), `palette`.
+7. **Turno, punteggio, titoli, suoni, palette**:
+   - `shift`: numero di clienti, ricette possibili, pazienza dall'inizio alla fine del turno e `arrivalGapSec`, i secondi tra un arrivo e il successivo (gli orari di arrivo sono decisi dal seed all'inizio del turno). Facoltativi: `seats`, i posti al bancone (default 1: chi trova il bancone pieno aspetta fuori, senza perdere pazienza), e `rush`, l'ora di punta (`{ from: 0.5, groupSize: { min: 2, max: 3 } }`: dalla metà del turno i clienti arrivano a gruppi).
+   - `scoring`: tolleranza dell'"accettabile", mancia base, arrotondamento; facoltativo `combo` (`{ step: 0.1, max: 0.5 }`: ogni cliente servito di fila senza errori alza la mancia del 10%, fino al 50%).
+   - `titles` (con `.sub` nei testi), `sounds` (id → preset sintetico, vedi `src/services/audio/README.md`), `palette`.
+   - Se cambi qualcosa che decide la sequenza del turno del giorno (ricette, clienti, `shift`), aumenta `version`.
 8. **Controlla**: `npm test` valida ogni tema in `src/themes/` (riferimenti, arte, testi it/en).
 9. **Provalo**: `VITE_THEME=<nome> npm run dev`. Per la build: `VITE_THEME=<nome> npm run build`. Nel bundle finisce **solo** il tema scelto (alias `@theme` in `vite.config.ts`), quindi un tema d'esempio nel repo non pesa sul gioco pubblicato.
 

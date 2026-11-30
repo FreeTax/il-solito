@@ -14,7 +14,7 @@ for (const [path, url] of Object.entries(artFiles)) art[path.replace(/^.*\/(.+)\
 
 const barTheme: ThemeDefinition = {
   id: 'bar',
-  version: 1,
+  version: 2, // 2: M7 rush hour (12 customers, 3 seats, groups)
   title: 'Il Solito',
   storageNamespace: 'ilsolito',
   dailyEpoch: '2026-12-01',
@@ -44,12 +44,18 @@ const barTheme: ThemeDefinition = {
   customers,
   customerArt,
   shift: {
-    customers: 10,
+    customers: 12,
     recipePool: ['caffe', 'macchiato', 'cappuccino'],
-    patienceSec: { start: 30, end: 14 },
-    arrivalGapSec: { start: 1.6, end: 0.6 },
+    seats: 3,
+    // Rush hour: the second half of the shift comes in groups of 2-3.
+    rush: { from: 0.5, groupSize: { min: 2, max: 3 } },
+    patienceSec: { start: 32, end: 22 },
+    arrivalGapSec: { start: 7, end: 9 },
   },
-  scoring: { acceptableFactor: 2, baseTipCents: 30, tipRoundCents: 10, happyMinPatience: 0.25 },
+  scoring: {
+    acceptableFactor: 2, baseTipCents: 30, tipRoundCents: 10, happyMinPatience: 0.25,
+    combo: { step: 0.1, max: 0.5 },
+  },
   titles: [
     { minScore: 0, key: 'title.stagista' },
     { minScore: 25, key: 'title.garzone' },

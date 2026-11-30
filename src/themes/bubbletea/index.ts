@@ -13,7 +13,7 @@ const people = import.meta.glob<string>('../bar/art/{cust_,face_,hair_,acc_}*.sv
 
 const theme: ThemeDefinition = {
   id: 'bubbletea',
-  version: 1,
+  version: 2, // 2: plan with arrival times (engine M7)
   title: 'Bubble Bar',
   storageNamespace: 'bubblebar',
   dailyEpoch: '2026-12-01',
@@ -61,7 +61,7 @@ const theme: ThemeDefinition = {
     body: 'cust_body', head: 'cust_head', width: 360, height: 440,
     faces: { waiting: 'face_waiting', happy: 'face_happy', neutral: 'face_neutral', angry: 'face_angry', shocked: 'face_shocked' },
   },
-  shift: { customers: 6, recipePool: ['milktea', 'icetea'], patienceSec: { start: 28, end: 16 }, arrivalGapSec: { start: 1.4, end: 0.8 } },
+  shift: { customers: 6, recipePool: ['milktea', 'icetea'], patienceSec: { start: 28, end: 16 }, arrivalGapSec: { start: 9, end: 6 } },
   scoring: { acceptableFactor: 2, baseTipCents: 40, tipRoundCents: 10, happyMinPatience: 0.25 },
   titles: [
     { minScore: 0, key: 'title.novizio' },

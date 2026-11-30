@@ -5,7 +5,7 @@ import type { GameMode, Lang, Outcome } from '../engine/core/types';
 
 export type AnalyticsEvent =
   | { name: 'shift_start'; mode: GameMode; dayNumber?: number }
-  | { name: 'order_result'; mode: GameMode; index: number; recipe: string; outcome: Outcome | 'timeout'; accuracy: number; tipCents: number; timeMs: number }
+  | { name: 'order_result'; mode: GameMode; index: number; items: string[]; outcome: Outcome | 'timeout'; accuracy: number; tipCents: number; timeMs: number }
   | { name: 'shift_end'; mode: GameMode; complete: boolean; score: number; served: number; errors: number; totalTipsCents: number; titleKey: string }
   | { name: 'share'; kind: 'image' | 'text'; result: 'shared' | 'downloaded' | 'copied' | 'cancelled' | 'failed' }
   | { name: 'lang_change'; lang: Lang }

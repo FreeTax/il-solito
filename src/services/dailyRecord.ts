@@ -3,7 +3,7 @@
 // The record is written as 'started' when the shift begins (a reload does not give a second
 // try); GameScene updates the summary after every customer and sets 'done' at the end.
 
-import type { ShiftSummary } from '../engine/core/types';
+import type { OrderRecord, ShiftSummary } from '../engine/core/types';
 import type { KeyValueStore } from './storage';
 
 export const DAILY_KEY = 'daily';
@@ -23,7 +23,18 @@ function isRecord(v: unknown): v is DailyRecord {
 /** Today's record, or null if the daily shift of `dateKey` has not been started yet. */
 export function readDaily(storage: KeyValueStore, dateKey: string): DailyRecord | null {
   const r = storage.get<unknown>(DAILY_KEY, null);
-  return isRecord(r) && r.dateKey === dateKey ? r : null;
+  if (!isRecord(r) || r.dateKey !== dateKey) return null;
+  if (r.summary) r.summary = upgradeSummary(r.summary);
+  return r;
+}
+
+/** Summaries saved before M7 had one recipe per order ("recipe") instead of a list ("items"). */
+function upgradeSummary(s: ShiftSummary): ShiftSummary {
+  const orders = (s.orders ?? []).map((o) => {
+    const old = o as OrderRecord & { recipe?: string };
+    return Array.isArray(old.items) ? o : { ...o, items: old.recipe ? [old.recipe] : [] };
+  });
+  return { ...s, orders };
 }
 
 export function hasPlayedDaily(storage: KeyValueStore, dateKey: string): boolean {

@@ -29,4 +29,12 @@ describe('daily record (one attempt per Rome date)', () => {
     s.set(DAILY_KEY, { dateKey: '2026-12-01', status: 'weird' });
     expect(hasPlayedDaily(s, '2026-12-01')).toBe(false);
   });
+  it('summaries saved before M7 (one "recipe" per order) still load', () => {
+    const s = createStorage('old', null);
+    const old = { dateKey: '2026-12-01', status: 'done', summary: { mode: 'daily', dateKey: '2026-12-01', dayNumber: 1, orders: [
+      { recipe: 'caffe', customerType: 'pensionato', outcome: 'perfect', accuracy: 1, tipCents: 40, reaction: 'happy', timeMs: 1 },
+    ], totalTipsCents: 40, served: 1, errors: 0, score: 10, titleKey: 'title.stagista', complete: true } };
+    s.set(DAILY_KEY, old);
+    expect(readDaily(s, '2026-12-01')?.summary?.orders[0].items).toEqual(['caffe']);
+  });
 });

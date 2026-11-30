@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import '../phaserExtras';
 import { romeDateKey } from '../../core/daily';
 import { randomSeed } from '../../core/rng';
-import { formatDateKey } from '../../core/summary';
+import { formatDateKey, summaryCustomers } from '../../core/summary';
 import type { ShiftSummary, ThemeDefinition } from '../../core/types';
 import { getContext } from '../context';
 import { hex, MONO, textStyle } from '../draw';
@@ -103,15 +103,17 @@ export class ReceiptScene extends Phaser.Scene {
     y += 6;
     rule();
     for (const r of s.orders) {
-      const name = this.theme.recipes.find((x) => x.id === r.recipe)?.name ?? r.recipe;
+      const names = r.items.map((id) => this.theme.recipes.find((x) => x.id === id)?.name ?? id);
+      const name = names.length > 1 ? `${names[0].slice(0, 8)}+${names.length - 1}` : names[0] ?? '';
       const outcome = t(`receipt.outcome.${r.outcome}`);
       const tip = r.tipCents > 0 ? formatMoney(r.tipCents) : '-';
       const color = r.outcome === 'perfect' ? p.good : r.outcome === 'acceptable' ? p.text : p.bad;
       line(cols(`${name.padEnd(11).slice(0, 11)} ${outcome}`, tip), 34, color);
     }
     rule();
-    line(cols(t('receipt.served'), `${s.served}/${this.theme.shift.customers}`), 34, p.text, true);
+    line(cols(t('receipt.served'), `${s.served}/${summaryCustomers(this.theme, s)}`), 34, p.text, true);
     line(cols(t('receipt.errors'), String(s.errors)), 34, p.text, true);
+    line(cols(t('receipt.combo'), String(s.maxCombo ?? 0)), 34, p.text, true);
     line(cols(t('receipt.tips'), formatMoney(s.totalTipsCents)), 34, p.text, true);
     line(cols(t('receipt.score'), `${s.score}/100`), 34, p.text, true);
     rule('=');

@@ -9,14 +9,25 @@ export interface TipInput {
   patienceLeft: number;
   tipMul: number;
   cfg: ScoringConfig;
+  /** Things in the order (each one tips). Default 1. */
+  items?: number;
+  /** Streak length including this customer (see comboMultiplier). Default 0. */
+  combo?: number;
+}
+
+/** Tip multiplier for a streak of `combo` customers served without mistakes (1 for the first). */
+export function comboMultiplier(combo: number, cfg: ScoringConfig): number {
+  if (!cfg.combo || combo <= 1) return 1;
+  return 1 + Math.min(cfg.combo.max, cfg.combo.step * (combo - 1));
 }
 
 /** Tip in cents: zero for a wrong drink, otherwise grows with accuracy and speed. */
-export function computeTip({ outcome, accuracy, patienceLeft, tipMul, cfg }: TipInput): number {
+export function computeTip({ outcome, accuracy, patienceLeft, tipMul, cfg, items = 1, combo = 0 }: TipInput): number {
   if (outcome === 'wrong') return 0;
   const outcomeMul = outcome === 'perfect' ? 1 : 0.5;
   const raw =
-    cfg.baseTipCents * tipMul * outcomeMul * (0.5 + 0.5 * clamp01(accuracy)) * (0.5 + clamp01(patienceLeft));
+    cfg.baseTipCents * tipMul * outcomeMul * (0.5 + 0.5 * clamp01(accuracy)) * (0.5 + clamp01(patienceLeft)) *
+    Math.max(1, items) * comboMultiplier(combo, cfg);
   const step = Math.max(1, cfg.tipRoundCents);
   return Math.round(raw / step) * step;
 }

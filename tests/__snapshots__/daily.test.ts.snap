@@ -2,15 +2,17 @@
 
 exports[`daily shift determinism > the first daily shift is pinned (a change here changes every player's day) 1`] = `
 [
-  "signora:macchiato",
-  "pensionato:macchiato",
-  "turista:cappuccino",
-  "signora:caffe",
-  "signora:cappuccino",
-  "impiegato:caffe",
-  "turista:cappuccino",
-  "turista:caffe",
-  "signora:macchiato",
-  "impiegato:caffe",
+  "pensionato:caffe@0.5",
+  "turista:cappuccino@7.5",
+  "impiegato:caffe@14.7",
+  "studentessa:cappuccino@22",
+  "turista:caffe@29.6",
+  "signora:cappuccino@37.3",
+  "studentessa:macchiato@45.2",
+  "turista:cappuccino@45.8",
+  "pensionato:caffe@53.3",
+  "impiegato:macchiato@53.9",
+  "turista:cappuccino@61.8",
+  "pensionato:macchiato@62.4",
 ]
 `;

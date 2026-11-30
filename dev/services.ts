@@ -44,7 +44,7 @@ setInterval(() => {
 
 // ---- Receipt ----
 const rec = (recipe: string, outcome: OrderRecord['outcome'], tipCents: number): OrderRecord => ({
-  recipe,
+  items: recipe.split('+'),
   customerType: 'pensionato',
   outcome,
   accuracy: outcome === 'perfect' ? 0.95 : 0.6,

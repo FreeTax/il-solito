@@ -21,7 +21,12 @@ export interface GameEventMap {
   /** The drink went over the rim (fires once per drink). */
   'drink:overflow': { container: Id; ingredient: Id };
   'drink:trash': { container: Id | null };
-  'drink:served': { order: CustomerOrder; record: OrderRecord; evaluation: EvaluationResult };
+  /** One item was handed to a customer (who may still wait for the rest of the order). */
+  'drink:served': { order: CustomerOrder; recipe: Id; evaluation: EvaluationResult };
+  /** A customer is done: everything served, a wrong drink, or out of patience (outcome 'timeout'). */
+  'order:done': { order: CustomerOrder; record: OrderRecord };
+  /** A streak of customers served without mistakes grew (combo ≥ 2). */
+  'combo': { combo: number };
   'tip': { cents: number; totalCents: number };
   /** A customer left (served or not); records so far, e.g. to save progress. */
   'shift:progress': { mode: GameMode; dateKey: string; records: OrderRecord[] };

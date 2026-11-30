@@ -146,8 +146,14 @@ export interface CustomerArtDef {
 export interface ShiftConfig {
   customers: number;
   recipePool: Id[];
+  /** Patience of a customer who sits down at the start and at the end of the shift (× the type's patienceMul). */
   patienceSec: { start: number; end: number };
+  /** Seconds between one arrival (a customer or a group) and the next, at the start and at the end of the shift. */
   arrivalGapSec: { start: number; end: number };
+  /** Places at the counter (default 1). Who finds it full waits outside; patience starts when they sit down. */
+  seats?: number;
+  /** Rush hour: from shift progress `from` (0..1) customers arrive in groups of groupSize.min..max. */
+  rush?: { from: number; groupSize: { min: number; max: number } };
 }
 
 export interface ScoringConfig {
@@ -155,6 +161,11 @@ export interface ScoringConfig {
   baseTipCents: number;
   tipRoundCents: number;
   happyMinPatience: number;
+  /**
+   * Streak of customers served without mistakes: every customer in the streak after the first
+   * adds `step` to the tip multiplier, up to `max` (e.g. 0.1 and 0.5: ×1.1, ×1.2 ... ×1.5).
+   */
+  combo?: { step: number; max: number };
 }
 
 export interface TitleDef {
@@ -216,15 +227,22 @@ export interface EvaluationResult {
 export interface CustomerOrder {
   index: number;
   customerType: Id;
-  recipe: Id;
+  /** Recipe ids: everything this customer wants. They leave when they have all of it. */
+  items: Id[];
   patienceSec: number;
-  arrivalDelaySec: number;
+  /** Seconds from the start of the shift when the customer walks in (decided by the seed). */
+  arriveAtSec: number;
+  /** Customers who walk in together share the group number. */
+  group: number;
 }
 
 export type GameMode = 'free' | 'daily';
 
 export interface OrderRecord {
-  recipe: Id;
+  /** Position of the customer in the plan (missing in summaries saved before M7). */
+  index?: number;
+  /** The recipes the customer ordered. */
+  items: Id[];
   customerType: Id;
   /** 'timeout' = the customer left before being served. */
   outcome: Outcome | 'timeout';
@@ -232,6 +250,8 @@ export interface OrderRecord {
   tipCents: number;
   reaction: Reaction;
   timeMs: number;
+  /** Streak length after this customer (0 after a mistake). */
+  combo?: number;
 }
 
 export interface ShiftSummary {
@@ -245,4 +265,8 @@ export interface ShiftSummary {
   score: number;
   titleKey: string;
   complete: boolean;
+  /** Customers planned for the shift (missing in summaries saved before M7). */
+  customers?: number;
+  /** Longest streak of customers served without mistakes. */
+  maxCombo?: number;
 }
