@@ -57,6 +57,7 @@ export class GameScene extends Phaser.Scene {
   private hud!: Hud;
   private customer: CustomerView | null = null;
   private overflowAnnounced = false;
+  private steamMs = 0;
 
   private mode: GameMode = 'free';
   private dateKey = '';
@@ -102,9 +103,23 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerup', () => this.stopPour());
     this.input.on('gameout', () => this.stopPour());
     this.game.events.on('blur', this.stopPour, this);
-    this.events.once('shutdown', () => this.game.events.off('blur', this.stopPour, this));
+    this.game.events.on('hidden', this.pause, this); // phone call, app switch: pause the shift
+    this.events.once('shutdown', () => {
+      this.game.events.off('blur', this.stopPour, this);
+      this.game.events.off('hidden', this.pause, this);
+    });
 
     this.startShift();
+  }
+
+  /** Stops time (patience included) and shows the pause overlay. */
+  private pause(): void {
+    if (this.ended || !this.scene.isActive()) return;
+    this.stopPour();
+    if (this.pour) this.flushDrip(this.pour);
+    this.stream.clear();
+    this.scene.pause();
+    this.scene.launch('Pause', { mode: this.mode });
   }
 
   // ---------------------------------------------------------------- shift
@@ -254,7 +269,7 @@ export class GameScene extends Phaser.Scene {
 
   private createCounterUi(): void {
     const p = this.theme.palette;
-    this.hud = new Hud(this, GAME_W, LAYOUT.hudH, p);
+    this.hud = new Hud(this, GAME_W, LAYOUT.hudH, p, () => this.pause());
     this.bubble = new OrderBubble(this, LAYOUT.bubbleX, LAYOUT.bubbleY, this.theme).setDepth(8);
     const barY = LAYOUT.bubbleY + BUBBLE_H / 2 + 50;
     this.patience = new PatienceBar(this, LAYOUT.bubbleX, barY, 440, p).setDepth(8).setVisible(false);
@@ -497,6 +512,12 @@ export class GameScene extends Phaser.Scene {
     if (pour && this.cup && this.drink.container) {
       const ml = pourStep(pour.state, dt, pour.hold.flowRate, pour.hold.rampMs, pour.hold.dripMl);
       if (ml > 0) {
+        this.steamMs += dt;
+        if (this.steamMs > 110 && !pour.state.released) {
+          this.steamMs = 0;
+          const top = this.cup.surfacePoint(this.drink.level);
+          this.particles.steam(top.x + (Math.random() - 0.5) * this.cup.artWidth * 0.4, this.cup.rimY - 10);
+        }
         const cap = this.containers.get(this.drink.container)!.capacity;
         const spilled = addIngredient(this.drink, pour.ingredient.id, ml, ml, cap);
         if (spilled > 0) this.onSpill(spilled, pour.ingredient);

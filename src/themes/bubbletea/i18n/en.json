@@ -1,0 +1,22 @@
+{
+  "container.grande": "Large",
+  "container.piccolo": "Small",
+  "ingredient.te": "Tea",
+  "ingredient.latte": "Milk",
+  "ingredient.perle": "Pearls",
+  "station.teiera": "Tea",
+  "station.latte": "Milk",
+  "station.perle": "Pearls",
+  "station.bicchieri": "Cups",
+  "recipe.milktea.desc": "Pearls at the bottom, tea, milk up to the line",
+  "recipe.icetea.desc": "Just tea, small cup",
+  "customer.pensionato": "The curious grandpa",
+  "customer.studentessa": "The student",
+  "title.novizio": "Novizio",
+  "title.novizio.sub": "Pearls everywhere except in the cup",
+  "title.mixologo": "Mixologo",
+  "title.mixologo.sub": "Steady hand, full cups",
+  "title.maestro": "Maestro del tè",
+  "title.maestro.sub": "The queue goes round the corner",
+  "fx.overflow": "SPLASH!"
+}

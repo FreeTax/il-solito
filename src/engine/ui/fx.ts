@@ -48,6 +48,14 @@ export class Particles {
     }
   }
 
+  /** A soft puff that rises and fades (steam above a hot drink). */
+  steam(x: number, y: number): void {
+    this.list.push({
+      x, y, vx: (Math.random() - 0.5) * 30, vy: -90 - Math.random() * 60,
+      r: 10 + Math.random() * 10, color: 0xffffff, life: 0, max: 900 + Math.random() * 400, gravity: -20,
+    });
+  }
+
   update(dtMs: number): void {
     const dt = dtMs / 1000;
     const g = this.g;
@@ -62,8 +70,15 @@ export class Particles {
       p.vy += p.gravity * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      g.fillStyle(p.color, 1 - (p.life / p.max) ** 3);
-      g.fillCircle(p.x, p.y, p.r);
+      const k = p.life / p.max;
+      if (p.color === 0xffffff && p.gravity < 0) {
+        // Steam: grows and fades.
+        g.fillStyle(0xffffff, 0.35 * (1 - k));
+        g.fillCircle(p.x + Math.sin(p.life / 160) * 6, p.y, p.r * (1 + k * 1.5));
+      } else {
+        g.fillStyle(p.color, 1 - k ** 3);
+        g.fillCircle(p.x, p.y, p.r);
+      }
     }
   }
 }

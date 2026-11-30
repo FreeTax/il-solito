@@ -1,0 +1,22 @@
+{
+  "container.grande": "Grande",
+  "container.piccolo": "Piccolo",
+  "ingredient.te": "Tè",
+  "ingredient.latte": "Latte",
+  "ingredient.perle": "Perle",
+  "station.teiera": "Tè",
+  "station.latte": "Latte",
+  "station.perle": "Perle",
+  "station.bicchieri": "Bicchieri",
+  "recipe.milktea.desc": "Perle sul fondo, tè, latte fino alla linea",
+  "recipe.icetea.desc": "Solo tè, bicchiere piccolo",
+  "customer.pensionato": "Il nonno curioso",
+  "customer.studentessa": "La studentessa",
+  "title.novizio": "Novizio",
+  "title.novizio.sub": "Le perle sono ovunque, tranne nel bicchiere",
+  "title.mixologo": "Mixologo",
+  "title.mixologo.sub": "Mano sicura, bicchieri pieni",
+  "title.maestro": "Maestro del tè",
+  "title.maestro.sub": "La fila arriva fino all'angolo",
+  "fx.overflow": "SPLASH!"
+}

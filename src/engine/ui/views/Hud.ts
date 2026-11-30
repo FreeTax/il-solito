@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import '../phaserExtras';
 import type { ThemePalette } from '../../core/types';
-import { textStyle } from '../draw';
+import { circleTexture, textStyle } from '../draw';
 import { formatMoney, t } from '../text';
 
 export class Hud extends Phaser.GameObjects.Container {
@@ -11,13 +11,23 @@ export class Hud extends Phaser.GameObjects.Container {
   private readonly tips: Phaser.GameObjects.Text;
   private readonly coin: Phaser.GameObjects.Graphics;
 
-  constructor(scene: Phaser.Scene, width: number, height: number, palette: ThemePalette) {
+  constructor(scene: Phaser.Scene, width: number, height: number, palette: ThemePalette, onPause?: () => void) {
     super(scene, 0, 0);
     const style = textStyle(40, palette.textLight, { fontStyle: 'bold' });
     this.customers = scene.add.text(36, height / 2 - 3, '', style).setOrigin(0, 0.5);
     this.tips = scene.add.text(width - 36, height / 2 - 3, '', style).setOrigin(1, 0.5);
     this.coin = scene.add.graphics();
     this.add([this.customers, this.tips, this.coin]);
+    if (onPause) {
+      // Pause button in the middle of the strip.
+      const r = 34;
+      const btn = scene.add.image(width / 2, height / 2 - 3, circleTexture(scene.textures, r, palette.panel, palette.text));
+      btn.setDisplaySize(r * 2 + 12, r * 2 + 12).setInteractive({ useHandCursor: true });
+      btn.on('pointerdown', onPause);
+      const bars = scene.add.graphics();
+      bars.fillStyle(palette.text, 1).fillRoundedRect(width / 2 - 13, height / 2 - 19, 9, 32, 3).fillRoundedRect(width / 2 + 4, height / 2 - 19, 9, 32, 3);
+      this.add([btn, bars]);
+    }
     this.setDepth(30);
     scene.add.existing(this);
     this.palette = palette;

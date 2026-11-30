@@ -1,5 +1,8 @@
-import { defineConfig, type Plugin } from 'vitest/config';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { VitePWA } from 'vite-plugin-pwa';
+import { loadEnv } from 'vite';
+import { defineConfig, type Plugin } from 'vitest/config';
 
 // Phaser is built from its source entry "phaser-core" (no physics, tilemaps,
 // particles or Phaser sound): the game draws with Graphics/Images/Text and has
@@ -33,11 +36,50 @@ function phaserFlags(): Plugin {
   };
 }
 
-export default defineConfig({
+/** The theme to build: VITE_THEME=<folder in src/themes> (default "bar"). Only that theme is bundled. */
+function themeEntry(mode: string): string {
+  const name = loadEnv(mode, process.cwd(), 'VITE_').VITE_THEME || process.env.VITE_THEME || 'bar';
+  const entry = fileURLToPath(new URL(`./src/themes/${name}/index.ts`, import.meta.url));
+  if (!existsSync(entry)) throw new Error(`VITE_THEME="${name}": src/themes/${name}/index.ts not found`);
+  return entry;
+}
+
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [phaserFlags()],
+  plugins: [
+    phaserFlags(),
+    VitePWA({
+      // The app registers the service worker itself (src/services/pwa.ts): no extra client code.
+      injectRegister: false,
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'icon.svg', 'icons/apple-touch-icon-180.png'],
+      manifest: {
+        name: 'Il Solito',
+        short_name: 'Il Solito',
+        description: 'Il bar sotto casa, un caffè alla volta: gioco casual del barista.',
+        lang: 'it',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#3b2a22',
+        theme_color: '#3b2a22',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,mp3,m4a,ogg,opus,wav}'],
+        cleanupOutdatedCaches: true,
+        navigateFallback: 'index.html',
+      },
+    }),
+  ],
   resolve: {
     alias: [
+      { find: /^@theme$/, replacement: themeEntry(mode) },
       { find: /^phaser$/, replacement: phaserCore },
       // Extra Phaser modules not in phaser-core, added in src/engine/ui/phaserExtras.ts.
       { find: /^phaser-src\//, replacement: phaserSrc },
@@ -65,4 +107,4 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     environment: 'node',
   },
-});
+}));

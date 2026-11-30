@@ -1,6 +1,6 @@
 # Il Solito: piano del prototipo (fase 1)
 
-Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), test solo in **rete locale** per ora, default per tutte le altre decisioni. M1-M5 completate e integrate su master (M4 e M5 fatte in parallelo e unite con merge).
+Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), test solo in **rete locale** per ora, default per tutte le altre decisioni. Tutte le milestone completate (M1-M6); M4 e M5 fatte in parallelo e unite con merge. Le note "Come è andata" in fondo riassumono le differenze rispetto al piano.
 
 Principio guida: codice semplice e a bassa manutenzione. Il motore è diviso in due:
 
@@ -47,6 +47,7 @@ il-solito/
 │   │       │   ├── BootScene.ts     # Carica le SVG del tema, barra di caricamento, va al Menu
 │   │       │   ├── MenuScene.ts     # Titolo, Turno libero / Turno del giorno, lingua IT/EN, audio on/off
 │   │       │   ├── GameScene.ts     # Bancone + postazioni, collega input → core → viste
+│   │       │   ├── PauseScene.ts    # Pausa: riprendi o torna al menu
 │   │       │   └── ReceiptScene.ts  # Scontrino, condividi immagine/testo, menu, rigioca
 │   │       ├── views/
 │   │       │   ├── CustomerView.ts      # Cliente composto da parti SVG + facce (attesa/felice/neutro/arrabbiato/sconvolto)
@@ -67,6 +68,7 @@ il-solito/
 │   │       ├── layout.ts      # Posizioni 9:16 calcolate dalla lista di postazioni del tema
 │   │       └── fx.ts          # Effetti: schizzi e pozza del traboccamento, monete della mancia
 │   ├── themes/
+│   │   ├── bubbletea/         # Tema d'esempio: un chiosco di bubble tea, solo dati (VITE_THEME=bubbletea)
 │   │   └── bar/
 │   │       ├── index.ts       # export default barTheme: ThemeDefinition (assembla i file sotto)
 │   │       ├── recipes.ts     # Caffè, Macchiato, Cappuccino
@@ -87,6 +89,8 @@ il-solito/
 │       ├── share/share.ts         # Web Share API con file, fallback download; copia testo negli appunti
 │       ├── monetization.ts    # interfaccia MonetizationService + NoopMonetizationService
 │       ├── analytics.ts       # interfaccia AnalyticsService + NoopAnalyticsService
+│       ├── gameHooks.ts       # Collega gameEvents a suoni, analytics e salvataggio del turno del giorno
+│       ├── dailyRecord.ts     # Un tentativo al giorno: started / done + riepilogo
 │       └── pwa.ts             # Registra il service worker (solo build web, non dev, non Capacitor)
 └── tests/
     ├── evaluate.test.ts       # Esiti e precisione per tutte le ricette + casi limite
@@ -428,3 +432,16 @@ D1 e D2 sono state decise dall'utente; per le altre vale il default.
 | D10 | Titoli dello scontrino | In italiano anche nella versione inglese (come le bevande), con un sottotitolo tradotto. |
 | D11 | Valuta delle mance | Euro, formattati secondo la lingua (`€ 0,30` / `€0.30`). |
 | D12 | Numero del giorno nel testo condiviso | #1 = 1 dicembre 2026 (`dailyEpoch` nel tema). |
+
+---
+
+## 9. Come è andata (differenze rispetto al piano)
+
+- **Phaser 4.2** al posto di Phaser 3 (scelta dell'utente), in build ridotta da `phaser-core` (207 KB gzip invece di 356).
+- **Un solo sistema di testi**: il servizio i18n (`services/i18n.ts`); i testi generici sono in `services/locales/*.json`, quelli del tema in `themes/<tema>/i18n/*.json`. `engine/ui/text.ts` è solo un collegamento a quel servizio per le viste.
+- **Eventi di gioco**: le scene annunciano tutto su `gameEvents` (`engine/core/events.ts`); `services/gameHooks.ts` collega suoni, analytics e salvataggio del turno del giorno. Le scene non conoscono l'audio.
+- **Viste**: invece di HoldStationView/TapStationView/SelectStationView ci sono `StationCard` (hold e tap) e `ShelfView` (select); in più `PauseScene` (pausa, anche automatica quando l'app va in background).
+- **Tema attivo scelto a build time** con l'alias `@theme` (`VITE_THEME`): nel bundle finisce solo quel tema. Il tema d'esempio `themes/bubbletea` dimostra un nuovo gioco senza modifiche al motore.
+- **PWA**: `vite-plugin-pwa` (generateSW) con `injectRegister: false` e registrazione in `services/pwa.ts` (saltata in dev e in Capacitor). Verificato: ricarica offline dalla build.
+- **Numeri finali** (build `bar`): Phaser 207 KB gzip, gioco + tema + servizi 33,5 KB gzip, primo caricamento ~242 KB gzip (obiettivo ≤ 450). Precache del service worker: 18 file, ~912 KB non compressi.
+- **Prestazioni**: 60 fps stabili con CPU rallentata 4× in Chrome (emulazione telefono 393×852 @3x), anche durante versamento con traboccamento, vapore e particelle. Su un telefono vero non è stato misurato.

@@ -32,6 +32,8 @@ export class CustomerView extends Phaser.GameObjects.Container {
     }
     this.add(this.figure);
     scene.add.existing(this);
+    // Idle breathing, so a waiting customer never looks frozen.
+    scene.tweens.add({ targets: this.figure, scaleY: 1.015, scaleX: 0.995, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
   /** Changes the expression. A locked face (reaction) is not overridden by mood updates. */
