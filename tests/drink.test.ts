@@ -20,10 +20,10 @@ describe('drink', () => {
     expect(make('tazza_grande', ['espresso', 25], ['cocoa', 2]).level).toBe(25);
   });
   it('overflows past the capacity and reports the spill', () => {
-    const d = make('tazzina', ['espresso', 80]);
-    expect(addIngredient(d, 'milk', 20, 20, 90)).toBe(10);
+    const d = make('tazzina', ['espresso', 60]);
+    expect(addIngredient(d, 'milk', 20, 20, 70)).toBe(10);
     expect(d.overflowed).toBe(true);
-    expect(d.level).toBe(90);
+    expect(d.level).toBe(70);
   });
   it('the container can change only while empty', () => {
     const d = make('tazzina');

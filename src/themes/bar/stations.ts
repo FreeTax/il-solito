@@ -2,7 +2,7 @@ import type { ContainerDef, IngredientDef, StationDef } from '../../engine/core/
 
 export const containers: ContainerDef[] = [
   {
-    id: 'tazzina', nameKey: 'container.tazzina', capacity: 90, art: 'tazzina', displayHeight: 300,
+    id: 'tazzina', nameKey: 'container.tazzina', capacity: 70, art: 'tazzina', displayHeight: 300,
     fillArea: { x: 60 / 260, y: 50 / 230, w: 130 / 260, h: 125 / 230, bottomScale: 0.8 },
   },
   {

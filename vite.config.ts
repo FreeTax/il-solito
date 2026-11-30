@@ -45,7 +45,7 @@ export default defineConfig({
   },
   optimizeDeps: {
     // Pre-bundle the CommonJS source once in dev, with the same flags.
-    include: ['phaser', 'phaser-src/gameobjects/container/ContainerFactory.js'],
+    include: ['phaser', 'phaser-src/gameobjects/container/Container.js', 'phaser-src/gameobjects/container/ContainerFactory.js'],
     rolldownOptions: { plugins: [phaserFlags()] },
   },
   server: { host: true, port: 5173 },

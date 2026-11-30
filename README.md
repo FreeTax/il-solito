@@ -4,7 +4,7 @@ Prototipo di gioco casual del bar italiano: fai il barista, i clienti ordinano, 
 
 Stack: TypeScript + Phaser 4.2 + Vite, test con Vitest. Build statica, nessun backend. Il piano completo è in [PLAN.md](PLAN.md), le specifiche in [SPEC.md](SPEC.md).
 
-> Stato: **milestone M1** (fondamenta e logica del motore). Il gioco vero arriva da M2 in poi; per ora la schermata mostra l'arte del tema caricata.
+> Stato: **milestone M2** (il versamento). Si preparano le bevande una alla volta in modalità prova; clienti e turno arrivano con M3.
 
 ## Avvio
 
