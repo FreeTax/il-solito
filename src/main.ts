@@ -3,7 +3,9 @@
 import type { ThemeDefinition } from './engine/core/types';
 import { createGame } from './engine/ui/createGame';
 import { GameScene } from './engine/ui/scenes/GameScene';
+import { MenuScene } from './engine/ui/scenes/MenuScene';
 import { ReceiptScene } from './engine/ui/scenes/ReceiptScene';
+import { createServices } from './services';
 
 const themes = import.meta.glob<{ default: ThemeDefinition }>('./themes/*/index.ts');
 
@@ -12,7 +14,7 @@ async function start(): Promise<void> {
   const load = themes[`./themes/${name}/index.ts`];
   if (!load) throw new Error(`Unknown theme "${name}"`);
   const theme = (await load()).default;
-  const game = createGame('game', theme, [GameScene, ReceiptScene]);
+  const game = createGame('game', theme, createServices(theme), [MenuScene, GameScene, ReceiptScene]);
   // Dev only: lets automated checks read the game state from the browser console.
   if (import.meta.env.DEV) (window as unknown as { __game: unknown }).__game = game;
 }

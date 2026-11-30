@@ -45,3 +45,42 @@ describe('daily shift determinism', () => {
     expect(planFor('2026-12-01').map((o) => `${o.customerType}:${o.recipe}`)).toMatchSnapshot();
   });
 });
+
+describe('Rome midnight and DST (M4)', () => {
+  it('autumn DST change: the day lasts 25 h', () => {
+    // 2026-10-25: Rome goes from UTC+2 to UTC+1 at 03:00 local.
+    expect(romeDateKey(new Date('2026-10-24T21:59:59Z'))).toBe('2026-10-24'); // 23:59:59 CEST
+    expect(romeDateKey(new Date('2026-10-24T22:00:00Z'))).toBe('2026-10-25'); // 00:00 CEST
+    expect(romeDateKey(new Date('2026-10-25T22:59:59Z'))).toBe('2026-10-25'); // 23:59:59 CET
+    expect(msUntilRomeMidnight(new Date('2026-10-24T22:00:00Z'))).toBeCloseTo(25 * 3_600_000, -4);
+  });
+  it('spring DST change: the day lasts 23 h', () => {
+    expect(msUntilRomeMidnight(new Date('2026-03-28T23:00:00Z'))).toBeCloseTo(23 * 3_600_000, -4);
+  });
+  it('one second before midnight the countdown is about one second', () => {
+    const ms = msUntilRomeMidnight(new Date('2026-11-30T22:59:59Z'));
+    expect(ms).toBeGreaterThan(0);
+    expect(ms).toBeLessThanOrEqual(2000);
+  });
+  it('devices in different time zones get the same date and the same shift', () => {
+    const saved = process.env.TZ;
+    const instant = new Date('2026-12-01T06:00:00Z');
+    const results: string[] = [];
+    try {
+      for (const tz of ['Europe/Rome', 'America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Kiritimati']) {
+        process.env.TZ = tz;
+        const key = romeDateKey(new Date(instant.getTime()));
+        results.push(`${key}|${JSON.stringify(planFor(key))}`);
+      }
+    } finally {
+      if (saved === undefined) delete process.env.TZ;
+      else process.env.TZ = saved;
+    }
+    expect(new Set(results).size).toBe(1);
+    expect(results[0].startsWith('2026-12-01|')).toBe(true);
+  });
+  it('the seed includes theme id and version', () => {
+    expect(dailySeed('bar', 1, '2026-12-01')).not.toBe(dailySeed('bar', 2, '2026-12-01'));
+    expect(dailySeed('bar', 1, '2026-12-01')).not.toBe(dailySeed('gelateria', 1, '2026-12-01'));
+  });
+});
