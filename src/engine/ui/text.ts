@@ -8,7 +8,8 @@ let fallback: Record<string, string> = {};
 let lang: Lang = 'it';
 
 export function detectLang(languages: readonly string[] = globalThis.navigator?.languages ?? []): Lang {
-  return languages.some((l) => l.toLowerCase().startsWith('it')) || languages.length === 0 ? 'it' : 'en';
+  // The first preferred language decides; no information → Italian.
+  return languages.length === 0 || languages[0].toLowerCase().startsWith('it') ? 'it' : 'en';
 }
 
 export function initText(theme: ThemeDefinition, language: Lang = detectLang()): void {

@@ -1,19 +1,26 @@
 import Phaser from 'phaser';
+import { dailySeed, dayNumber, romeDateKey } from '../../core/daily';
 import { addIngredient, emptyDrink, selectContainer } from '../../core/drink';
-import { evaluateDrink } from '../../core/evaluate';
 import { gameEvents } from '../../core/events';
 import { pourFinished, pourStep, rampFactor, releasePour, startPour, type PourState } from '../../core/pour';
+import { mulberry32, randomSeed } from '../../core/rng';
+import { generateShiftPlan, ShiftController } from '../../core/shift';
+import { buildSummary } from '../../core/summary';
 import { targetBand } from '../../core/targets';
 import type {
-  ContainerDef, EvaluationResult, Id, IngredientDef, Interaction, PreparedDrink, RecipeDef, StationDef, ThemeDefinition,
+  ContainerDef, CustomerOrder, EvaluationResult, GameMode, Id, IngredientDef, Interaction, OrderRecord, PreparedDrink,
+  RecipeDef, ThemeDefinition,
 } from '../../core/types';
 import { getContext } from '../context';
 import { mix, textStyle } from '../draw';
 import { Particles, popText } from '../fx';
 import { GAME_W, LAYOUT } from '../layout';
-import { t } from '../text';
+import { formatMoney, t } from '../text';
 import { ContainerView } from '../views/ContainerView';
-import { OrderBubble } from '../views/OrderBubble';
+import { CustomerView } from '../views/CustomerView';
+import { Hud } from '../views/Hud';
+import { BUBBLE_H, OrderBubble } from '../views/OrderBubble';
+import { PatienceBar } from '../views/PatienceBar';
 import { RoundButton } from '../views/RoundButton';
 import { ShelfView } from '../views/ShelfView';
 import { StationCard } from '../views/StationCard';
@@ -27,7 +34,18 @@ interface ActivePour {
   state: PourState;
 }
 
-/** The bar: counter with the order on top, work spot, stations and container shelf below. */
+/** Data passed with scene.start('Game', data). Everything is optional: default is a free shift. */
+export interface GameSceneData {
+  mode?: GameMode;
+  /** Europe/Rome date (YYYY-MM-DD) of the daily shift; default today. */
+  dateKey?: string;
+  /** Free shift seed; default random. Ignored in daily mode (the seed comes from the date). */
+  seed?: number;
+}
+
+const ARRIVE_WALK_MS = 600;
+
+/** The bar: counter with the customer on top, work spot, stations and container shelf below. */
 export class GameScene extends Phaser.Scene {
   private theme!: ThemeDefinition;
   private ingredients = new Map<Id, IngredientDef>();
@@ -42,12 +60,27 @@ export class GameScene extends Phaser.Scene {
   private trashBtn!: RoundButton;
   private hintText!: Phaser.GameObjects.Text;
   private bubble!: OrderBubble;
+  private patience!: PatienceBar;
+  private customerName!: Phaser.GameObjects.Text;
+  private hud!: Hud;
+  private customer: CustomerView | null = null;
   private overflowAnnounced = false;
-  // M2 practice: cycle through the recipe pool (replaced by the shift in M3).
-  private practiceIndex = 0;
+
+  private mode: GameMode = 'free';
+  private dateKey = '';
+  private seed = 0;
+  private shift!: ShiftController;
+  private tipsCents = 0;
+  private ended = false;
 
   constructor() {
     super('Game');
+  }
+
+  init(data: GameSceneData = {}): void {
+    this.mode = data.mode ?? 'free';
+    this.dateKey = data.dateKey ?? romeDateKey();
+    this.seed = this.mode === 'daily' ? 0 : data.seed ?? randomSeed();
   }
 
   create(): void {
@@ -57,13 +90,17 @@ export class GameScene extends Phaser.Scene {
     this.drink = emptyDrink();
     this.cup = null;
     this.pour = null;
+    this.customer = null;
     this.overflowAnnounced = false;
+    this.tipsCents = 0;
+    this.ended = false;
 
     this.drawBackground();
     this.createWorkArea();
     this.createStations();
-    this.bubble = new OrderBubble(this, LAYOUT.bubbleX, LAYOUT.bubbleY, this.theme);
+    this.createCounterUi();
     this.particles = new Particles(this);
+    this.cameras.main.fadeIn(250, 0x3b, 0x2a, 0x22);
 
     // Release anywhere stops the pour, even outside the station or the canvas.
     this.input.on('pointerup', () => this.stopPour());
@@ -71,7 +108,119 @@ export class GameScene extends Phaser.Scene {
     this.game.events.on('blur', this.stopPour, this);
     this.events.once('shutdown', () => this.game.events.off('blur', this.stopPour, this));
 
-    this.nextPracticeOrder();
+    this.startShift();
+  }
+
+  // ---------------------------------------------------------------- shift
+
+  private startShift(): void {
+    const seed = this.mode === 'daily' ? dailySeed(this.theme.id, this.theme.version, this.dateKey) : this.seed;
+    const plan = generateShiftPlan(this.theme, mulberry32(seed));
+    this.shift = new ShiftController(this.theme, plan, {
+      onArrive: (o) => this.onCustomerArrive(o),
+      onOrder: (o) => this.onCustomerOrder(o),
+      onServed: (o, r, e) => this.onServed(o, r, e),
+      onTimeout: (o, r) => this.onTimeout(o, r),
+      onLeft: (o) => this.onCustomerLeft(o),
+      onEnd: (records) => this.onShiftEnd(records),
+    });
+    this.hud.setCustomer(1, plan.length);
+    this.hud.setTips(0);
+    popText(this, GAME_W / 2, 480, t('ui.open'), 84, this.theme.palette.textLight, { hold: 900 });
+    gameEvents.emit('shift:start', { mode: this.mode, dateKey: this.dateKey, plan });
+  }
+
+  private onCustomerArrive(order: CustomerOrder): void {
+    const type = this.theme.customers.find((c) => c.id === order.customerType)!;
+    this.customer?.destroy();
+    this.customer = new CustomerView(this, -260, LAYOUT.customerY, this.theme.customerArt, type).setDepth(2);
+    this.customer.walkIn(LAYOUT.customerX, ARRIVE_WALK_MS);
+    this.hud.setCustomer(order.index + 1, this.shift.plan.length);
+    this.customerName.setText(t(type.nameKey));
+    gameEvents.emit('customer:arrive', { order });
+  }
+
+  private onCustomerOrder(order: CustomerOrder): void {
+    const recipe = this.theme.recipes.find((r) => r.id === order.recipe)!;
+    this.bubble.setOrder(recipe);
+    this.bubble.show();
+    this.patience.setVisible(true);
+    this.customerName.setVisible(true);
+    if (order.index === this.shift.plan.length - 1) this.hint('ui.lastCustomer');
+    gameEvents.emit('customer:order', { order });
+  }
+
+  private onServed(order: CustomerOrder, record: OrderRecord, evaluation: EvaluationResult): void {
+    this.hideOrder();
+    this.showResult(evaluation);
+    this.customer?.react(record.reaction);
+    this.customer?.walkOut(GAME_W + 260, 650, 700);
+    gameEvents.emit('drink:served', { order, record, evaluation });
+    gameEvents.emit('customer:reaction', { order, reaction: record.reaction, timeout: false });
+    if (record.tipCents > 0) this.giveTip(record.tipCents);
+    gameEvents.emit('shift:progress', { mode: this.mode, dateKey: this.dateKey, records: [...this.shift.records] });
+  }
+
+  private onTimeout(order: CustomerOrder, record: OrderRecord): void {
+    this.hideOrder();
+    this.customer?.react('angry');
+    this.customer?.walkOut(-260, 650, 500);
+    popText(this, LAYOUT.customerX, 420, t('result.timeout'), 64, this.theme.palette.bad, { hold: 900 });
+    gameEvents.emit('customer:reaction', { order, reaction: record.reaction, timeout: true });
+    gameEvents.emit('shift:progress', { mode: this.mode, dateKey: this.dateKey, records: [...this.shift.records] });
+  }
+
+  private onCustomerLeft(order: CustomerOrder): void {
+    this.customer?.destroy();
+    this.customer = null;
+    gameEvents.emit('customer:leave', { order });
+  }
+
+  private onShiftEnd(records: OrderRecord[]): void {
+    if (this.ended) return;
+    this.ended = true;
+    const day = dayNumber(this.dateKey, this.theme.dailyEpoch);
+    const summary = buildSummary(this.theme, this.mode, this.dateKey, day, records, true);
+    gameEvents.emit('shift:end', { summary });
+    this.stopPour();
+    this.time.delayedCall(500, () => this.cameras.main.fadeOut(350, 0x3b, 0x2a, 0x22));
+    this.time.delayedCall(900, () => this.scene.start('Receipt', { summary }));
+  }
+
+  private giveTip(cents: number): void {
+    this.tipsCents += cents;
+    const total = this.tipsCents;
+    const from = { x: LAYOUT.customerX + 60, y: 470 };
+    const to = this.hud.tipsAnchor;
+    popText(this, from.x, from.y, `+${formatMoney(cents)}`, 54, 0xf2c14e, { hold: 500, rise: 30 });
+    const coin = this.add.graphics().setDepth(55);
+    coin.fillStyle(this.theme.palette.text, 1).fillCircle(0, 0, 22);
+    coin.fillStyle(0xf2c14e, 1).fillCircle(0, 0, 17);
+    coin.setPosition(from.x, from.y);
+    this.tweens.add({
+      targets: coin,
+      x: to.x,
+      y: to.y,
+      duration: 650,
+      delay: 250,
+      ease: 'Cubic.easeIn',
+      onComplete: () => {
+        coin.destroy();
+        this.hud.setTips(total, true);
+        gameEvents.emit('tip', { cents, totalCents: total });
+      },
+    });
+  }
+
+  private hideOrder(): void {
+    this.bubble.hide();
+    this.patience.setVisible(false);
+    this.customerName.setVisible(false);
+  }
+
+  /** The recipe the band is drawn for: only while a customer is waiting for it. */
+  private currentRecipe(): RecipeDef | null {
+    return this.shift?.canServe ? this.shift.currentRecipe : null;
   }
 
   // ---------------------------------------------------------------- layout
@@ -83,12 +232,13 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(p.wall, 1).fillRect(0, 0, GAME_W, LAYOUT.counterTopY);
     g.fillStyle(p.wallStripe, 1);
     for (let x = 0; x < GAME_W; x += 120) g.fillRect(x, LAYOUT.hudH, 60, LAYOUT.counterTopY - LAYOUT.hudH);
-    // HUD strip.
-    g.fillStyle(p.counter, 1).fillRect(0, 0, GAME_W, LAYOUT.hudH);
-    g.fillStyle(p.text, 1).fillRect(0, LAYOUT.hudH - 6, GAME_W, 6);
     if (this.theme.backdropArt) {
       this.add.image(GAME_W / 2, LAYOUT.hudH + 20, this.theme.backdropArt).setOrigin(0.5, 0).setDisplaySize(GAME_W, 560);
     }
+    // HUD strip.
+    const hud = this.add.graphics().setDepth(29);
+    hud.fillStyle(p.counter, 1).fillRect(0, 0, GAME_W, LAYOUT.hudH);
+    hud.fillStyle(p.text, 1).fillRect(0, LAYOUT.hudH - 6, GAME_W, 6);
     // Work surface (barista side) and the stations area.
     const work = mix(p.counterTop, p.wall, 0.55);
     g.fillStyle(work, 1).fillRect(0, LAYOUT.workTop, GAME_W, LAYOUT.stationsTop - LAYOUT.workTop);
@@ -106,6 +256,19 @@ export class GameScene extends Phaser.Scene {
     counter.fillStyle(p.text, 1).fillRect(0, LAYOUT.counterTopY - 4, GAME_W, 6).fillRect(0, LAYOUT.workTop - 6, GAME_W, 6);
     counter.fillStyle(mix(p.counter, 0x000000, 0.18), 1);
     for (let x = 60; x < GAME_W; x += 180) counter.fillRect(x, LAYOUT.counterFrontY + 8, 6, LAYOUT.workTop - LAYOUT.counterFrontY - 18);
+  }
+
+  private createCounterUi(): void {
+    const p = this.theme.palette;
+    this.hud = new Hud(this, GAME_W, LAYOUT.hudH, p);
+    this.bubble = new OrderBubble(this, LAYOUT.bubbleX, LAYOUT.bubbleY, this.theme).setDepth(8);
+    const barY = LAYOUT.bubbleY + BUBBLE_H / 2 + 50;
+    this.patience = new PatienceBar(this, LAYOUT.bubbleX, barY, 440, p).setDepth(8).setVisible(false);
+    this.customerName = this.add
+      .text(LAYOUT.bubbleX, barY + 50, '', textStyle(32, p.text, { fontStyle: 'bold' }))
+      .setOrigin(0.5)
+      .setDepth(8)
+      .setVisible(false);
   }
 
   private createWorkArea(): void {
@@ -133,28 +296,14 @@ export class GameScene extends Phaser.Scene {
     const shelfStation = this.theme.stations.find((s) => s.interaction.kind === 'select');
     if (shelfStation && shelfStation.interaction.kind === 'select') {
       const options = shelfStation.interaction.options.map((id) => this.containers.get(id)!).filter(Boolean);
-      this.shelf = new ShelfView(this, LAYOUT.shelfRowY, GAME_W, LAYOUT.shelfH, options, p, (id) => this.onSelectContainer(id, shelfStation));
+      this.shelf = new ShelfView(this, LAYOUT.shelfRowY, GAME_W, LAYOUT.shelfH, options, p, (id) => this.onSelectContainer(id));
     }
-  }
-
-  // ---------------------------------------------------------------- orders (practice in M2)
-
-  protected currentRecipe(): RecipeDef | null {
-    const pool = this.theme.shift.recipePool;
-    const id = pool[this.practiceIndex % pool.length];
-    return this.theme.recipes.find((r) => r.id === id) ?? null;
-  }
-
-  private nextPracticeOrder(): void {
-    const recipe = this.currentRecipe();
-    if (!recipe) return;
-    this.bubble.setOrder(recipe);
-    this.bubble.show();
   }
 
   // ---------------------------------------------------------------- interactions
 
-  private onSelectContainer(id: Id, station: StationDef): void {
+  private onSelectContainer(id: Id): void {
+    if (this.ended) return;
     if (this.drink.segments.length > 0 || this.drink.overflowed) {
       this.hint('ui.emptyFirst');
       this.shelf.shake(id);
@@ -172,10 +321,10 @@ export class GameScene extends Phaser.Scene {
     this.shelf.pop(id);
     this.refreshCup();
     gameEvents.emit('container:select', { container: id });
-    if (station.sound) gameEvents.emit('ui:click', {});
   }
 
   private onStationDown(card: StationCard): void {
+    if (this.ended) return;
     const it = card.station.interaction;
     if (it.kind === 'select') return;
     const ingredient = this.ingredients.get(it.ingredient);
@@ -194,7 +343,6 @@ export class GameScene extends Phaser.Scene {
       const top = this.cup.surfacePoint(this.drink.level);
       this.particles.sprinkle(top.x, LAYOUT.spoutY + 40, top.y, this.cup.artWidth * 0.35, 26, ingredient.color);
       gameEvents.emit('tap', { station: card.station.id, ingredient: ingredient.id, sound: card.station.sound });
-      this.time.delayedCall(260, () => this.refreshCup());
       return;
     }
     if (this.pour && !this.pour.state.released) return; // another station is already pouring
@@ -204,7 +352,7 @@ export class GameScene extends Phaser.Scene {
     gameEvents.emit('pour:start', { station: card.station.id, ingredient: ingredient.id, sound: card.station.sound });
   }
 
-  /** Lets the last drops of a released pour fall at once (a new pour is starting). */
+  /** Lets the last drops of a released pour fall at once (a new pour is starting, or serving). */
   private flushDrip(pour: ActivePour): void {
     if (pour.state.dripLeft > 0 && this.drink.container) {
       const cap = this.containers.get(this.drink.container)!.capacity;
@@ -235,12 +383,9 @@ export class GameScene extends Phaser.Scene {
     popText(this, rimX, rimY - 70, t('fx.overflow'), 110, this.theme.palette.textLight, { angle: -8, hold: 900, rise: 60 });
     this.cameras.main.shake(260, 0.006);
     this.tweens.add({ targets: this.cup, angle: { from: -7, to: 7 }, duration: 70, yoyo: true, repeat: 4, onComplete: () => this.cup?.setAngle(0) });
+    this.customer?.shock();
     gameEvents.emit('drink:overflow', { container: this.drink.container ?? '', ingredient: ingredient.id });
-    this.onOverflowReaction();
   }
-
-  /** Hook for the customer's shocked face (M3). */
-  protected onOverflowReaction(): void {}
 
   private trash(): void {
     if (!this.drink.container && this.drink.segments.length === 0) return;
@@ -268,34 +413,41 @@ export class GameScene extends Phaser.Scene {
   }
 
   private serve(): void {
+    if (this.ended) return;
+    if (!this.shift.canServe) {
+      this.hint('ui.waitCustomer');
+      this.serveBtn.shake();
+      return;
+    }
     if (!this.drink.container || !this.cup) {
       this.hint('ui.nothingToServe');
       this.serveBtn.shake();
       return;
     }
-    const recipe = this.currentRecipe();
-    if (!recipe) return;
-    this.stopPour();
-    this.pour = null;
+    // Let a dripping pour finish before judging.
+    if (this.pour) {
+      this.stopPour();
+      this.flushDrip(this.pour);
+    }
     this.stream.clear();
-    const evaluation = evaluateDrink(recipe, this.drink, { acceptableFactor: this.theme.scoring.acceptableFactor });
-    this.showResult(evaluation);
     this.cup.redraw(this.drink, null, false);
     const cup = this.cup;
     this.cup = null;
+    const result = this.shift.serve(this.drink);
+    this.resetDrink();
+    if (!result) {
+      cup.destroy();
+      return;
+    }
     this.tweens.add({
       targets: cup,
       y: LAYOUT.counterTopY + 20,
-      x: LAYOUT.customerX + 150,
+      x: LAYOUT.customerX + 170,
       scale: 0.55,
       duration: 380,
       ease: 'Quad.easeOut',
-      onComplete: () => this.tweens.add({ targets: cup, alpha: 0, duration: 400, delay: 500, onComplete: () => cup.destroy() }),
+      onComplete: () => this.tweens.add({ targets: cup, alpha: 0, duration: 300, delay: 500, onComplete: () => cup.destroy() }),
     });
-    this.resetDrink();
-    this.bubble.hide();
-    this.practiceIndex++;
-    this.time.delayedCall(900, () => this.nextPracticeOrder());
   }
 
   private showResult(e: EvaluationResult): void {
@@ -339,6 +491,12 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const dt = Math.min(delta, 50);
+    if (!this.ended) this.shift.tick(dt);
+    if (this.shift.canServe) {
+      const left = this.shift.patienceLeft;
+      this.patience.set(left, dt);
+      this.customer?.setMood(left);
+    }
     this.particles.update(dt);
     this.stream.clear();
     const pour = this.pour;
@@ -348,7 +506,7 @@ export class GameScene extends Phaser.Scene {
         const cap = this.containers.get(this.drink.container)!.capacity;
         const spilled = addIngredient(this.drink, pour.ingredient.id, ml, ml, cap);
         if (spilled > 0) this.onSpill(spilled, pour.ingredient);
-        this.drawStream(pour, ml > 0);
+        this.drawStream(pour);
       }
       if (pourFinished(pour.state)) this.pour = null;
     } else if (pour && pourFinished(pour.state)) {
@@ -358,8 +516,8 @@ export class GameScene extends Phaser.Scene {
     this.refreshCup(dt);
   }
 
-  private drawStream(pour: ActivePour, flowing: boolean): void {
-    if (!this.cup || !flowing) return;
+  private drawStream(pour: ActivePour): void {
+    if (!this.cup) return;
     const surface = this.cup.surfacePoint(this.drink.level);
     const endY = this.drink.overflowed ? this.cup.rimY : surface.y;
     const strength = pour.state.released ? 0.25 : Math.max(0.3, rampFactor(pour.state.heldMs, pour.hold.rampMs));

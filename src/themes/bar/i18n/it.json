@@ -42,7 +42,7 @@
   "result.perfect": "Perfetto!",
   "result.acceptable": "Va bene",
   "result.wrong": "Sbagliato",
-  "result.timeout": "Se n'è andato…",
+  "result.timeout": "Troppa attesa…",
   "reason.no_container": "Senza tazza?",
   "reason.wrong_container": "Tazza sbagliata",
   "reason.missing_step": "Manca qualcosa",

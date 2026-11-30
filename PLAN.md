@@ -1,6 +1,6 @@
 # Il Solito: piano del prototipo (fase 1)
 
-Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), test solo in **rete locale** per ora, default per tutte le altre decisioni. M1 completata.
+Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), test solo in **rete locale** per ora, default per tutte le altre decisioni. M1, M2 e M3 completate; M4 e M5 in parallelo su altri rami.
 
 Principio guida: codice semplice e a bassa manutenzione. Il motore è diviso in due:
 
@@ -39,6 +39,8 @@ il-solito/
 │   │   │   ├── scoring.ts     # computeTip(), customerReaction(), shiftScore(), shiftTitle()
 │   │   │   ├── shift.ts       # generateShiftPlan() (deterministico) + ShiftController (macchina a stati)
 │   │   │   ├── summary.ts     # ShiftSummary: dati dello scontrino, testo emoji di condivisione
+│   │   │   ├── pour.ts        # Tempi del versamento: accelerazione e gocce dopo il rilascio
+│   │   │   ├── events.ts      # gameEvents: bus degli eventi di gioco (audio, analytics, storage si agganciano qui)
 │   │   │   └── validateTheme.ts # Controlla riferimenti e chiavi i18n di un tema (test + boot in dev)
 │   │   └── ui/                # ── Phaser, generico, guidato dai dati del tema ──
 │   │       ├── scenes/
@@ -47,15 +49,17 @@ il-solito/
 │   │       │   ├── GameScene.ts     # Bancone + postazioni, collega input → core → viste
 │   │       │   └── ReceiptScene.ts  # Scontrino, condividi immagine/testo, menu, rigioca
 │   │       ├── views/
-│   │       │   ├── CustomerView.ts      # Cliente composto da parti SVG + reazioni (felice/neutro/arrabbiato)
+│   │       │   ├── CustomerView.ts      # Cliente composto da parti SVG + facce (attesa/felice/neutro/arrabbiato/sconvolto)
 │   │       │   ├── OrderBubble.ts       # Fumetto: nome bevanda (IT) + descrizione tradotta + icone passi
 │   │       │   ├── PatienceBar.ts       # Barra della pazienza
-│   │       │   ├── ContainerView.ts     # Contenitore: strati colorati, banda bersaglio, traboccamento
-│   │       │   ├── HoldStationView.ts   # Postazione "tieni premuto" (versamento con getto animato)
-│   │       │   ├── TapStationView.ts    # Postazione "tap" (spolverata)
-│   │       │   ├── SelectStationView.ts # Scaffale contenitori (tap per scegliere)
-│   │       │   ├── ActionButtons.ts     # Servi + Cestino
-│   │       │   └── Button.ts            # Pulsante generico (menu, scontrino)
+│   │       │   ├── Hud.ts               # Striscia in alto: cliente n/10, mance
+│   │       │   ├── ContainerView.ts     # Contenitore: strati colorati, banda bersaglio + indicatore, traboccamento
+│   │       │   ├── StationCard.ts       # Postazione "tieni premuto" o "tap"
+│   │       │   ├── ShelfView.ts         # Scaffale contenitori ("select")
+│   │       │   ├── RoundButton.ts       # Servi + Cestino
+│   │       │   └── TextButton.ts        # Pulsante rettangolare (scontrino, menu)
+│   │       ├── text.ts        # t(key, params) e formatMoney: testi dal tema it/en (sostituibile dal servizio i18n)
+│   │       ├── draw.ts        # Pannelli e cerchi come texture, colori, stili di testo
 │   │       ├── createGame.ts  # Config Phaser (1080×1920, FIT) + scene; salva tema e servizi nel registry
 │   │       ├── context.ts     # getContext(scene): tema (e servizi) per ogni scena
 │   │       ├── art.ts         # SVG del tema → texture (rasterizzate 2× per gli schermi densi)

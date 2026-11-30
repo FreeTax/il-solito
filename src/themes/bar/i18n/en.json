@@ -42,7 +42,7 @@
   "result.perfect": "Perfetto!",
   "result.acceptable": "Good enough",
   "result.wrong": "Wrong",
-  "result.timeout": "They left…",
+  "result.timeout": "Waited too long…",
   "reason.no_container": "No cup?",
   "reason.wrong_container": "Wrong cup",
   "reason.missing_step": "Something is missing",
