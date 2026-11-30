@@ -1,0 +1,13 @@
+{
+  "menu.tagline": "Il bar sotto casa, un caffè alla volta",
+  "menu.free": "Turno libero",
+  "menu.free.sub": "Quanti turni vuoi, sempre diversi",
+  "menu.daily": "Il turno del giorno",
+  "menu.daily.sub": "Turno n. {n} · uguale per tutti, un solo tentativo",
+  "menu.daily.played": "Turno di oggi già fatto",
+  "menu.daily.countdown": "Il prossimo turno apre tra {time}",
+  "menu.daily.receipt": "Rivedi lo scontrino",
+  "menu.language": "Lingua",
+  "lang.it": "Italiano",
+  "lang.en": "English"
+}

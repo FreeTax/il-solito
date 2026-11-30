@@ -1,0 +1,13 @@
+{
+  "menu.tagline": "The bar round the corner, one coffee at a time",
+  "menu.free": "Free shift",
+  "menu.free.sub": "As many shifts as you like, never the same",
+  "menu.daily": "Today's shift",
+  "menu.daily.sub": "Shift #{n} · the same for everyone, one try only",
+  "menu.daily.played": "You've worked today's shift",
+  "menu.daily.countdown": "The next shift opens in {time}",
+  "menu.daily.receipt": "See your receipt",
+  "menu.language": "Language",
+  "lang.it": "Italiano",
+  "lang.en": "English"
+}

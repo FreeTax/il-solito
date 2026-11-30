@@ -1,10 +1,12 @@
 // What every scene needs: the active theme and the services. Stored once in the game registry.
 
 import type Phaser from 'phaser';
+import type { Services } from '../../services';
 import type { ThemeDefinition } from '../core/types';
 
 export interface GameContext {
   theme: ThemeDefinition;
+  services: Services;
 }
 
 const KEY = 'ctx';
