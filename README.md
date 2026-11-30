@@ -8,6 +8,8 @@ Gioco casual del bar italiano, giocabile dal telefono: arrivano i clienti, ordin
 - Italiano e inglese (lingua del browser, con selettore); i nomi delle bevande restano in italiano.
 - PWA: dopo il primo caricamento funziona anche offline.
 
+**Gioca online: <https://freetax.github.io/il-solito/>** (GitHub Pages, aggiornato a ogni push su `master` dal workflow [.github/workflows/pages.yml](.github/workflows/pages.yml); dal telefono si può installare come app e funziona offline).
+
 Stack: TypeScript + Phaser 4.2 + Vite 8, test con Vitest. Build statica, nessun backend, compatibile con un futuro impacchettamento Capacitor. Piano e scelte: [PLAN.md](PLAN.md). Specifiche: [SPEC.md](SPEC.md).
 
 ## Avvio
