@@ -1,0 +1,16 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`daily shift determinism > the first daily shift is pinned (a change here changes every player's day) 1`] = `
+[
+  "signora:macchiato",
+  "pensionato:macchiato",
+  "turista:cappuccino",
+  "signora:caffe",
+  "signora:cappuccino",
+  "impiegato:caffe",
+  "turista:cappuccino",
+  "turista:caffe",
+  "signora:macchiato",
+  "impiegato:caffe",
+]
+`;

@@ -1,0 +1,426 @@
+# Il Solito: piano del prototipo (fase 1)
+
+Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), test solo in **rete locale** per ora, default per tutte le altre decisioni. M1 completata.
+
+Principio guida: codice semplice e a bassa manutenzione. Il motore è diviso in due:
+
+- `src/engine/core/`: TypeScript puro, **senza Phaser**. Contiene la logica (valutazione, PRNG, turno, punteggio) ed è tutto testato con Vitest.
+- `src/engine/ui/`: scene e viste Phaser, generiche, disegnate a partire dai dati del tema.
+
+Il tema `src/themes/bar/` è solo dati, arte SVG e testi. Il motore non contiene mai la parola "caffè".
+
+---
+
+## 1. Struttura delle cartelle
+
+```
+il-solito/
+├── index.html                 # Pagina unica: <div id="game">, viewport-fit=cover, meta PWA
+├── package.json               # Script: dev, build, preview, test, typecheck
+├── tsconfig.json              # strict: true
+├── vite.config.ts             # base './', chunk Phaser separato, vite-plugin-pwa, config Vitest
+├── README.md                  # Avvio, build, test, "Come creare un nuovo tema"
+├── PLAN.md / SPEC.md
+├── public/
+│   ├── icon.svg               # Icona originale (sorgente)
+│   ├── icons/                 # PNG 192/512/maskable generati una volta da icon.svg e committati
+│   └── favicon.svg
+├── src/
+│   ├── main.ts                # Avvio: carica il tema attivo, crea i servizi, avvia Phaser, registra il SW
+│   ├── config.ts              # Costanti globali (1080×1920 logici, tema di default 'bar')
+│   ├── engine/
+│   │   ├── core/              # ── Logica pura, testabile, zero Phaser ──
+│   │   │   ├── types.ts       # Tutti i tipi del modello dati (ThemeDefinition & co.)
+│   │   │   ├── rng.ts         # mulberry32, fnv1a (hash stringa→seed), pick/weightedPick/shuffle
+│   │   │   ├── daily.ts       # romeDateKey(), dailySeed(), dayNumber(): data Europe/Rome → seed
+│   │   │   ├── drink.ts       # PreparedDrink: scegli contenitore, versa, tap, svuota, traboccamento
+│   │   │   ├── evaluate.ts    # evaluateDrink(recipe, drink) → EvaluationResult
+│   │   │   ├── targets.ts     # targetBand(): banda bersaglio da disegnare sul contenitore
+│   │   │   ├── scoring.ts     # computeTip(), customerReaction(), shiftScore(), shiftTitle()
+│   │   │   ├── shift.ts       # generateShiftPlan() (deterministico) + ShiftController (macchina a stati)
+│   │   │   ├── summary.ts     # ShiftSummary: dati dello scontrino, testo emoji di condivisione
+│   │   │   └── validateTheme.ts # Controlla riferimenti e chiavi i18n di un tema (test + boot in dev)
+│   │   └── ui/                # ── Phaser, generico, guidato dai dati del tema ──
+│   │       ├── scenes/
+│   │       │   ├── BootScene.ts     # Carica le SVG del tema, barra di caricamento, va al Menu
+│   │       │   ├── MenuScene.ts     # Titolo, Turno libero / Turno del giorno, lingua IT/EN, audio on/off
+│   │       │   ├── GameScene.ts     # Bancone + postazioni, collega input → core → viste
+│   │       │   └── ReceiptScene.ts  # Scontrino, condividi immagine/testo, menu, rigioca
+│   │       ├── views/
+│   │       │   ├── CustomerView.ts      # Cliente composto da parti SVG + reazioni (felice/neutro/arrabbiato)
+│   │       │   ├── OrderBubble.ts       # Fumetto: nome bevanda (IT) + descrizione tradotta + icone passi
+│   │       │   ├── PatienceBar.ts       # Barra della pazienza
+│   │       │   ├── ContainerView.ts     # Contenitore: strati colorati, banda bersaglio, traboccamento
+│   │       │   ├── HoldStationView.ts   # Postazione "tieni premuto" (versamento con getto animato)
+│   │       │   ├── TapStationView.ts    # Postazione "tap" (spolverata)
+│   │       │   ├── SelectStationView.ts # Scaffale contenitori (tap per scegliere)
+│   │       │   ├── ActionButtons.ts     # Servi + Cestino
+│   │       │   └── Button.ts            # Pulsante generico (menu, scontrino)
+│   │       ├── createGame.ts  # Config Phaser (1080×1920, FIT) + scene; salva tema e servizi nel registry
+│   │       ├── context.ts     # getContext(scene): tema (e servizi) per ogni scena
+│   │       ├── art.ts         # SVG del tema → texture (rasterizzate 2× per gli schermi densi)
+│   │       ├── phaserExtras.ts # Moduli Phaser fuori da phaser-core (Container)
+│   │       ├── layout.ts      # Posizioni 9:16 calcolate dalla lista di postazioni del tema
+│   │       └── fx.ts          # Effetti: schizzi e pozza del traboccamento, monete della mancia
+│   ├── themes/
+│   │   └── bar/
+│   │       ├── index.ts       # export default barTheme: ThemeDefinition (assembla i file sotto)
+│   │       ├── recipes.ts     # Caffè, Macchiato, Cappuccino
+│   │       ├── customers.ts   # Tipi di cliente
+│   │       ├── stations.ts    # Contenitori, ingredienti, postazioni
+│   │       ├── sounds.ts      # Manifest suoni: preset sintetico + file opzionale
+│   │       ├── art/*.svg      # Tazzina, tazza grande, vetro, macchina, lattiera, cacao, bancone, parti clienti
+│   │       ├── sounds/        # Vuota ora; qui andranno le registrazioni reali
+│   │       └── i18n/{it,en}.json  # Testi del tema (descrizioni, clienti, titoli)
+│   └── services/
+│       ├── index.ts           # Tipo Services + createServices(theme); passati alle scene via registry
+│       ├── i18n.ts            # t(key, params), rilevamento lingua, cambio manuale, formattazione €
+│       ├── locales/{it,en}.json # Testi UI generici (Servi, Turno libero, ...)
+│       ├── storage.ts         # Wrapper localStorage con namespace e try/catch
+│       ├── audio/AudioManager.ts  # play/start/stop per id; file se presente, altrimenti sintetico
+│       ├── audio/synthPresets.ts  # Suoni segnaposto Web Audio (macinino, vapore, tintinnio, ...)
+│       ├── share/receiptImage.ts  # Disegna lo scontrino su <canvas> 2D → PNG
+│       ├── share/share.ts         # Web Share API con file, fallback download; copia testo negli appunti
+│       ├── monetization.ts    # interfaccia MonetizationService + NoopMonetizationService
+│       ├── analytics.ts       # interfaccia AnalyticsService + NoopAnalyticsService
+│       └── pwa.ts             # Registra il service worker (solo build web, non dev, non Capacitor)
+└── tests/
+    ├── evaluate.test.ts       # Esiti e precisione per tutte le ricette + casi limite
+    ├── targets.test.ts        # Banda bersaglio (quantità e "fino alla linea")
+    ├── rng.test.ts            # mulberry32 riproducibile, distribuzione grezza
+    ├── daily.test.ts          # Data Europe/Rome (mezzanotte, ora legale), stessa data → stessa sequenza
+    ├── shift.test.ts          # Piano del turno, rampa di velocità, timeout pazienza
+    ├── scoring.test.ts        # Mance, reazioni, titoli
+    ├── summary.test.ts        # Testo emoji dello scontrino
+    ├── themes.test.ts         # validateTheme su ogni cartella in src/themes + chiavi it/en identiche
+    └── fixtures/marocchino.ts # Ricetta extra: prova che il motore non cambia
+```
+
+Un nuovo gioco = nuova cartella `src/themes/gelateria/` con lo stesso `index.ts`. Il tema si sceglie senza toccare codice: `VITE_THEME=gelateria npm run dev` (caricamento con `import.meta.glob('./themes/*/index.ts')`, solo il tema attivo finisce nel bundle iniziale). Default `bar`.
+
+---
+
+## 2. Modello dati (bozza TypeScript)
+
+Unità: i liquidi in **ml**, gli ingredienti a tap in **unità** (spolverate). Le mance in **centesimi** (interi, niente float).
+
+```ts
+// src/engine/core/types.ts
+export type Id = string;
+export type Lang = 'it' | 'en';
+export type SoundId = string;          // 'pour', 'steam', 'grind', 'clink', 'happy', 'angry', ...
+
+export interface ThemeDefinition {
+  id: Id;                              // 'bar': namespace per storage e seed
+  version: number;                     // si incrementa se cambia la sequenza del turno del giorno
+  storageNamespace: string;            // 'ilsolito'
+  dailyEpoch: string;                  // '2026-12-01' → giorno #1 nel testo condiviso
+  palette: { background: number; counter: number; wall: number; accent: number; text: number };
+  art: Record<string, string>;         // chiave → URL SVG (import Vite, hash nel nome)
+  containers: ContainerDef[];
+  ingredients: IngredientDef[];
+  stations: StationDef[];
+  recipes: RecipeDef[];
+  customers: CustomerTypeDef[];
+  shift: ShiftConfig;
+  scoring: ScoringConfig;
+  titles: TitleDef[];                  // dal peggiore al migliore
+  sounds: Record<SoundId, SoundDef>;
+  i18n: Record<Lang, Record<string, string>>;
+}
+
+export interface ContainerDef {
+  id: Id;
+  nameKey: string;
+  capacity: number;                    // ml; oltre → traboccamento
+  art: string;                         // chiave in theme.art
+  fillArea: { x: number; y: number; w: number; h: number; bottomScale?: number }; // 0..1 dentro l'SVG; bottomScale<1 = forma svasata
+}
+
+export interface IngredientDef {
+  id: Id;
+  nameKey: string;
+  icon: string;                        // chiave arte per le icone nel fumetto
+  color: number;                       // colore dello strato
+  unit: 'ml' | 'unit';
+  volumePerUnit?: number;              // ml aggiunti per tap (cacao = 0: non alza il livello)
+  layer?: 'liquid' | 'foam' | 'topping';
+}
+
+export type Interaction =
+  | { kind: 'hold'; ingredient: Id; flowRate: number; rampMs: number; dripMl: number } // ml/s a regime, accelerazione iniziale, gocce dopo il rilascio
+  | { kind: 'tap'; ingredient: Id; amountPerTap: number }
+  | { kind: 'select'; options: Id[] };   // scaffale dei contenitori
+
+export interface StationDef {
+  id: Id;
+  nameKey: string;
+  art: string;
+  row: 'top' | 'bottom';               // riga nella metà bassa dello schermo; l'ordine nell'array = ordine a schermo
+  interaction: Interaction;
+  sound?: SoundId;                     // loop durante "hold", one-shot per "tap"/"select"
+}
+
+export interface RecipeStep {
+  ingredient: Id;
+  target: number;                      // ml o unità
+  tolerance: number;                   // errore ammesso per "perfetto"
+  measure?: 'amount' | 'level';        // default 'amount'; 'level' = livello totale nel contenitore dopo il passo ("fino alla linea")
+  optional?: boolean;                  // se manca non penalizza; se c'è viene valutato
+}
+
+export interface RecipeDef {
+  id: Id;
+  name: string;                        // SEMPRE in italiano, mai tradotto
+  descKey: string;                     // breve descrizione tradotta
+  container: Id;
+  orderMatters: boolean;
+  steps: RecipeStep[];
+  difficulty: 1 | 2 | 3;               // pesa la scelta durante la rampa del turno
+}
+
+export interface CustomerTypeDef {
+  id: Id;
+  nameKey: string;                     // "Il pensionato", "La studentessa", ...
+  look: { skin: number; hair: number; outfit: number; parts: string[] }; // parti SVG (cappello, occhiali, giornale...)
+  patienceMul: number;                 // 1 = normale, <1 = ha fretta
+  tipMul: number;
+  recipeWeights?: Record<Id, number>;  // preferenze; default uniforme
+}
+
+export interface ShiftConfig {
+  customers: number;                   // 10
+  recipePool: Id[];                    // ricette che possono uscire
+  patienceSec: { start: number; end: number };     // es. 30 → 14: la velocità sale durante il turno
+  arrivalGapSec: { start: number; end: number };   // pausa tra un cliente e il successivo
+}
+
+export interface ScoringConfig {
+  acceptableFactor: number;            // errore ≤ tolerance × 2 → accettabile
+  baseTipCents: number;                // 30
+  tipRoundCents: number;               // 10 → mance tipo € 0,30
+  happyMinPatience: number;            // 0.25
+}
+
+export interface TitleDef { minScore: number; key: string }   // shiftScore 0..100
+
+export interface SoundDef { synth: string; file?: string; loop?: boolean } // file presente → usa la registrazione
+```
+
+### Stato della bevanda e valutazione
+
+```ts
+export interface PourSegment { ingredient: Id; amount: number; levelAfter: number } // versate consecutive dello stesso ingrediente si fondono
+export interface PreparedDrink { container: Id | null; segments: PourSegment[]; level: number; overflowed: boolean }
+
+export type Outcome = 'perfect' | 'acceptable' | 'wrong';
+export type WrongReason =
+  | 'no_container' | 'wrong_container' | 'missing_step' | 'extra_ingredient'
+  | 'wrong_order' | 'overflow' | 'out_of_range';
+
+export interface StepResult { stepIndex: number; actual: number | null; error: number; accuracy: number; band: 'perfect' | 'acceptable' | 'out' | 'skipped' }
+export interface EvaluationResult { outcome: Outcome; accuracy: number /* 0..1 */; reasons: WrongReason[]; steps: StepResult[] }
+```
+
+Regole di `evaluateDrink` (semplici e testate):
+
+1. Nessun contenitore, contenitore sbagliato o traboccamento → `wrong`.
+2. `orderMatters: true`: si scorrono passi e segmenti in parallelo. Un passo opzionale che non corrisponde si salta. Un ingrediente presente ma nel posto sbagliato dà `wrong_order`; uno assente dà `missing_step`; un ingrediente fuori ricetta dà `extra_ingredient`.
+3. `orderMatters: false`: si sommano le quantità per ingrediente (in questo caso la validazione del tema vieta ingredienti ripetuti).
+4. Per ogni passo: `err = |actual − target|`. Se `err ≤ tol` è perfetto, con precisione da 1 a 0,8. Se `err ≤ tol × acceptableFactor` è accettabile, con precisione da 0,8 a 0,4. Oltre, il passo è `out_of_range` e la bevanda `wrong`.
+5. Esito: `wrong` se c'è almeno un motivo; `perfect` se tutti i passi sono nella banda perfetta; altrimenti `acceptable`. `accuracy` = media dei passi valutati (0 se `wrong`).
+
+### Le tre ricette della fase 1 (dati) + una extra
+
+```ts
+// src/themes/bar/recipes.ts
+export const recipes: RecipeDef[] = [
+  { id: 'caffe', name: 'Caffè', descKey: 'recipe.caffe.desc', container: 'tazzina',
+    orderMatters: true, difficulty: 1,
+    steps: [{ ingredient: 'espresso', target: 25, tolerance: 5 }] },
+
+  { id: 'macchiato', name: 'Macchiato', descKey: 'recipe.macchiato.desc', container: 'tazzina',
+    orderMatters: true, difficulty: 2,                     // prima il caffè, poi il latte
+    steps: [
+      { ingredient: 'espresso', target: 25, tolerance: 5 },
+      { ingredient: 'milk',     target: 15, tolerance: 6 },
+    ] },
+
+  { id: 'cappuccino', name: 'Cappuccino', descKey: 'recipe.cappuccino.desc', container: 'tazza_grande',
+    orderMatters: false, difficulty: 3,
+    steps: [
+      { ingredient: 'espresso', target: 25,  tolerance: 5 },
+      { ingredient: 'milk',     target: 160, tolerance: 12, measure: 'level' }, // "fino alla linea"
+      { ingredient: 'cocoa',    target: 1,   tolerance: 1,  optional: true },
+    ] },
+];
+
+// tests/fixtures/marocchino.ts: nessuna modifica al motore
+export const marocchino: RecipeDef = {
+  id: 'marocchino', name: 'Marocchino', descKey: 'recipe.marocchino.desc', container: 'vetro',
+  orderMatters: true, difficulty: 3,
+  steps: [
+    { ingredient: 'cocoa',    target: 1,   tolerance: 1 },                    // cacao sul fondo
+    { ingredient: 'espresso', target: 25,  tolerance: 5 },
+    { ingredient: 'milk',     target: 100, tolerance: 12, measure: 'level' },
+    { ingredient: 'cocoa',    target: 1,   tolerance: 1,  optional: true },   // stesso ingrediente due volte: ok perché l'ordine conta
+  ],
+};
+```
+
+Contenitori: tazzina 90 ml, tazza grande 200 ml, vetro 120 ml. Il vetro c'è già sullo scaffale (lo chiede lo SPEC). Nella fase 1 nessuna ricetta lo usa, quindi fa da "trappola"; il marocchino si attiva aggiungendo una riga a `recipes.ts` e a `shift.recipePool`.
+
+### Clienti, turno, mance
+
+```ts
+// src/themes/bar/customers.ts (esempi)
+{ id: 'pensionato', nameKey: 'customer.pensionato', patienceMul: 1.3, tipMul: 1.2, recipeWeights: { caffe: 3, macchiato: 2, cappuccino: 1 }, look: {...} }
+{ id: 'impiegato',  nameKey: 'customer.impiegato',  patienceMul: 0.75, tipMul: 1.0, recipeWeights: { caffe: 4, macchiato: 1 }, look: {...} }
+{ id: 'studentessa',nameKey: 'customer.studentessa',patienceMul: 1.0, tipMul: 0.8, recipeWeights: { cappuccino: 3, macchiato: 1 }, look: {...} }
+{ id: 'turista',    nameKey: 'customer.turista',    patienceMul: 1.1, tipMul: 1.5, recipeWeights: { cappuccino: 4, caffe: 1 }, look: {...} }
+```
+
+- `generateShiftPlan(theme, rng) → CustomerOrder[]` genera **tutto il turno all'inizio**: `{ index, customerType, recipe, patienceSec, arrivalDelaySec }`. Così il turno del giorno non dipende da quanto veloce gioca il giocatore e il determinismo si testa con un semplice confronto di array.
+- Rampa di velocità: con `p = i / (n−1)`, la pazienza è `lerp(start, end, p) × patienceMul` e la pausa tra clienti scende allo stesso modo. Le ricette facili pesano di più all'inizio.
+- `ShiftController.tick(dtMs)` gestisce gli stati (attesa, cliente al bancone, servito, cliente che se ne va, fine turno) ed emette eventi che la `GameScene` ascolta. Se la pazienza finisce, il cliente se ne va arrabbiato: conta come errore e non lascia mancia.
+
+```ts
+export interface TipInput { outcome: Outcome; accuracy: number; patienceLeft: number /* 0..1 */; tipMul: number; cfg: ScoringConfig }
+// mancia = 0 se wrong; altrimenti
+//   base × tipMul × (perfect ? 1 : 0.5) × (0.5 + 0.5 × accuracy) × (0.5 + patienceLeft)
+//   arrotondata a tipRoundCents
+// reazione: wrong o timeout → angry; perfect e patienceLeft ≥ happyMinPatience → happy; altrimenti neutral
+// shiftScore (0..100) = media per cliente: perfect 100×accuracy, acceptable 60×accuracy, wrong/timeout 0
+// titoli: 0 Stagista · 25 Garzone · 50 Barista · 75 Barista provetto · 90 Re del bancone
+```
+
+---
+
+## 3. Scene e come il motore resta agnostico
+
+| Scena | Cosa fa |
+|---|---|
+| `BootScene` | Unisce Boot e Preload: gli asset sono poche SVG leggere, quindi basta una barra di caricamento. Carica `theme.art` con `this.load.svg`, in dev esegue `validateTheme`, poi va al Menu. |
+| `MenuScene` | Titolo, **Turno libero**, **Turno del giorno** (se già giocato: "torna domani", conto alla rovescia e pulsante per rivedere lo scontrino), selettore **IT / EN**, audio on/off. |
+| `GameScene` | Metà alta: bancone, cliente, fumetto, pazienza. Metà bassa: righe di postazioni dal tema + Servi/Cestino. A ogni frame passa `dt` al `ShiftController` e ridisegna solo il contenitore attivo. |
+| `ReceiptScene` | Scontrino: riga per bevanda con esito e mancia, errori, totale mance, titolo. Pulsanti: Condividi immagine, Copia testo, Menu, Rigioca (solo turno libero). |
+
+Come resta generico:
+
+- Le scene ricevono `ThemeDefinition` e `Services` dal registry di Phaser e non importano mai nulla da `themes/`.
+- Le viste si scelgono in base a `interaction.kind` (`hold` → HoldStationView, `tap` → TapStationView, `select` → SelectStationView). L'aspetto viene da `art`, i colori degli strati da `ingredient.color`, la forma del riempimento da `container.fillArea`.
+- La banda bersaglio viene da `targetBand(recipe, drink, ingredient)` in core: è un intervallo in ml che la vista converte in pixel.
+- I testi arrivano tutti da `t(key)`. I nomi delle bevande vengono da `recipe.name`, che non passa per l'i18n.
+
+Note sul versamento, il cuore del gioco:
+
+- Il flusso parte con una breve accelerazione (`rampMs`), il getto è animato e la superficie del liquido ondeggia.
+- Al rilascio cadono ancora poche gocce prevedibili (`dripMl`): l'abilità sta nell'anticiparle.
+- Il rilascio si ascolta sull'intera scena (pointerup, pointercancel, uscita dal canvas), così il versamento non resta mai bloccato.
+- Traboccamento: il getto continua oltre il bordo, schizzi di particelle, pozza sul bancone che cresce, il contenitore traballa, compare la scritta comica "SPLASH!" (tradotta) e il cliente fa una faccia sconvolta. Va buttato nel cestino.
+
+Rendering: 1080×1920 logici, `Scale.FIT` + `CENTER_BOTH` (nitido sui telefoni), `type: AUTO`, `audio.noAudio: true` (l'audio è nostro). Font di sistema, nessun web font da scaricare. Per i 60 fps la grafica statica si disegna una volta sola e a ogni frame si ridisegna solo il contenitore che si sta riempiendo.
+
+---
+
+## 4. PRNG con seed e turno del giorno
+
+- **PRNG: `mulberry32`**. Sono 6 righe, stato a 32 bit, solo `Math.imul` e operazioni intere, quindi dà gli stessi numeri su ogni motore JS. Per una sequenza di 10 clienti basta e avanza (sfc32 non serve).
+- **Seed**: `fnv1a32(\`${theme.id}|v${theme.version}|${dateKey}\`)`. Il `version` del tema evita che una modifica alle ricette cambi in silenzio la sequenza a metà giornata.
+- **Data a Roma**:
+
+```ts
+const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' });
+export function romeDateKey(now: Date = new Date()): string {
+  const p = Object.fromEntries(fmt.formatToParts(now).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;          // '2026-11-30'
+}
+```
+
+  Test: `2026-11-30T23:30Z` → `2026-12-01` (00:30 a Roma). Coperti anche il cambio dell'ora legale e lo stesso seed per due "dispositivi" con fusi orari diversi.
+- **Regola**: tutto ciò che decide la sequenza passa da `rng`; `Math.random` è vietato in `engine/core` (lo controlla anche un test). Il turno libero usa un seed casuale.
+- **Un tentativo al giorno**: chiave `ilsolito:daily`, valore `{ dateKey, status: 'started' | 'done', summary }`. Lo stato `started` si scrive all'inizio del turno e il riepilogo si aggiorna dopo ogni cliente: ricaricare la pagina non regala un secondo tentativo. Un'unica chiave che si sovrascrive ogni giorno, quindi niente da pulire. Svuotare il localStorage permette di rigiocare: senza server è inevitabile e va bene così.
+
+---
+
+## 5. Servizi
+
+| Servizio | Come |
+|---|---|
+| **i18n** | ~60 righe, niente libreria. `t(key, params)` con interpolazione `{name}`, ripiego su `it` e poi sulla chiave stessa (in dev avvisa in console). Unisce `services/locales/*.json` (UI) con `theme.i18n` (tema). Lingua da `navigator.languages` (`it*` → it, altro → en), scelta manuale salvata in storage; al cambio la scena si riavvia. Euro con `Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR' })`. Le bevande restano in italiano con una breve descrizione tradotta sotto il nome nel fumetto. |
+| **storage** | `get<T>(key, fallback)` / `set(key, value)` su localStorage con namespace e try/catch (modalità privata). Un'interfaccia di 3 metodi, sostituibile con `@capacitor/preferences`. |
+| **AudioManager** | Web Audio: `play(id)` per i one-shot, `start(id)` / `stop(id)` per i loop (versamento, vapore). Il manifest del tema dice per ogni id `{ synth, file? }`: se c'è `file` lo scarica e lo decodifica, altrimenti usa il preset sintetico. Per sostituire un suono basta mettere il file in `themes/bar/sounds/` e aggiungere `file:` nel manifest. Sblocco al primo tocco (iOS), pausa quando la scheda va in background, muto salvato. Preset: macinino (rumore filtrato + LFO), vapore (rumore passa-alto), versamento (rumore passa-basso modulato), tintinnio (due sinusoidi con decadimento rapido), cliente felice (arpeggio), cliente arrabbiato (onda a dente di sega che scende), splash. |
+| **share** | **Immagine**: `receiptImage.ts` disegna lo scontrino su un `<canvas>` 2D da 1080 px di larghezza, indipendente da Phaser e dalla dimensione dello schermo; poi `toBlob` → PNG. Se `navigator.canShare({ files })` è disponibile usa `navigator.share`, altrimenti scarica il file con `<a download>`. **Testo**: stile Wordle, copiato con `navigator.clipboard.writeText` (ripiego: textarea + `execCommand`). |
+| **MonetizationService** | `showRewardedAd(placement) → Promise<'rewarded' \| 'skipped' \| 'unavailable'>`, `isAdsRemoved()`, `purchaseRemoveAds()`. La versione no-op risponde `'unavailable'` / `false`. Nessun SDK. |
+| **AnalyticsService** | `track(event)` con eventi tipizzati: `shift_start`, `order_result`, `shift_end`, `share`, `lang_change`. La versione no-op non fa nulla (in dev scrive in console). |
+
+Esempio del testo condiviso:
+
+```
+Il Solito #1 · 01/12/2026 ☕
+🟩🟩🟨🟥🟩🟩⬛🟨🟩🟩
+Mance € 3,40 · Barista provetto
+```
+
+🟩 perfetto · 🟨 accettabile · 🟥 sbagliato · ⬛ il cliente se n'è andato. Il link si aggiunge quando ci sarà un indirizzo pubblico.
+
+---
+
+## 6. PWA, peso del bundle, Capacitor
+
+**PWA: `vite-plugin-pwa` (generateSW), non un service worker scritto a mano.** Il motivo è la manutenzione: il plugin genera da solo la lista dei file con hash da precaricare e il manifest. Un SW scritto a mano dovrebbe tenere sincronizzata quella lista a ogni build, che è proprio il tipo di codice fragile da evitare. Il SW è un file a parte scaricato dal browser in background, quindi **aggiunge 0 KB al bundle del gioco**. Non uso `virtual:pwa-register` (workbox-window): la registrazione sono 5 righe in `services/pwa.ts`. `registerType: 'autoUpdate'`, manifest con `display: standalone`, `orientation: portrait`, colori della palette. Le icone PNG si generano una volta da `icon.svg` con `@vite-pwa/assets-generator` e si committano.
+
+**Phaser 4.2** (scelto dall'utente al posto di Phaser 3):
+- `import Phaser from 'phaser'` solo in `engine/ui` (e mai in `engine/core`).
+- Build ridotto, fatto in M1: Vite punta `phaser` all'entry sorgente `phaser/src/phaser-core.js` e un piccolo plugin in `vite.config.ts` sostituisce i flag `typeof WEBGL_RENDERER` / `CANVAS_RENDERER` / `FEATURE_SOUND` / `WEBGL_DEBUG` come fa il build ufficiale di Phaser. Niente physics, tilemap, particles né sound manager di Phaser.
+- I moduli che mancano a `phaser-core` si aggiungono in `src/engine/ui/phaserExtras.ts` tramite l'alias `phaser-src/` (oggi solo `Container`). Le forme (`add.rectangle`, ecc.) non ci sono: si disegna con `Graphics`.
+- Phaser 4 rende con WebGL (il Canvas è deprecato ma incluso come ripiego). Le maschere sono filtri: per il riempimento dei contenitori si disegnano direttamente i poligoni, senza maschere.
+- Misura in M1: Phaser **207 KB gzip** (il pacchetto intero sarebbe 356 KB), codice del gioco + tema ~8 KB gzip. Phaser sta in un chunk separato, così resta in cache tra un aggiornamento e l'altro.
+- Obiettivo: **≤ 450 KB gzip** al primo caricamento, codice del gioco **≤ 60 KB gzip**. M6 riporta i numeri finali.
+
+**Compatibilità Capacitor**:
+- `base: './'`.
+- Zero chiamate di rete: tutti gli asset sono nel bundle.
+- Il SW non si registra se c'è `window.Capacitor` o se il protocollo non è http(s).
+- Storage e share passano da interfacce, pronte per `@capacitor/preferences` e `@capacitor/share`.
+- Aree sicure con `viewport-fit=cover` + `env(safe-area-inset-*)`.
+- Sblocco audio al primo tocco.
+- Monetizzazione e analytics sono già interfacce: AdMob e gli acquisti si collegano dopo, senza toccare il gioco.
+
+---
+
+## 7. Milestone
+
+Ogni milestone finisce con: `npm run typecheck`, `npm test` verdi, `npm run build` senza errori, controllo nel dev server (screenshot a dimensione telefono, 390×844, e desktop) e **un commit git locale**. Il push non è previsto: non c'è un remote.
+
+| # | Nome | Contenuto | Verifica |
+|---|---|---|---|
+| **M1** | Fondamenta + logica | `git init`, `.gitignore`, Vite + TS + Phaser + Vitest; `types`, `rng`, `daily`, `drink`, `evaluate`, `targets`, `scoring`; dati del tema bar (contenitori, ingredienti, 3 ricette); fixture marocchino; `BootScene` vuota che mostra "ok"; prova del build Phaser ridotto. | Test della valutazione (≥ 15 casi incluso il marocchino), PRNG, data di Roma. Dev server parte. Peso del bundle annotato. Commit. |
+| **M2** | Il versamento | `GameScene` con scaffale contenitori, macchina dell'espresso e lattiera (hold), cacao (tap), Servi, Cestino; banda bersaglio, strati, accelerazione e gocce, traboccamento comico; arte SVG di contenitori e postazioni; un ordine fisso alla volta con esito mostrato a schermo. | Test di `drink` e `targets`. Nel dev server: preparo le 3 ricette a mano su desktop e in emulazione telefono, provo il traboccamento, screenshot. Commit. |
+| **M3** | Clienti e turno | `generateShiftPlan`, `ShiftController`, clienti SVG a parti, fumetto con icone, barra della pazienza, rampa di velocità, reazioni, mance con monete, fine turno dopo 10 clienti, `ReceiptScene` essenziale. | Test di turno, timeout, mance, titoli. Un turno completo nel dev server, screenshot. Commit. |
+| **M4** | Menu, lingue, turno del giorno | `MenuScene`, i18n it/en completo (nessuna stringa nel codice), selettore lingua, storage, modalità Turno del giorno con blocco a un tentativo e conto alla rovescia. | Test: stessa data → stessa sequenza, mezzanotte e ora legale di Roma, chiavi it/en identiche, nessun `Math.random` in core. Nel dev server: due browser diversi (Chrome e Safari) mostrano la stessa sequenza. Commit. |
+| **M5** | Scontrino condivisibile + audio | Scontrino rifinito, PNG da canvas + Web Share / download, testo emoji negli appunti; AudioManager con tutti i preset, muto; servizi no-op collegati agli eventi. | Test del testo emoji. Condivisione provata su desktop (download, appunti) e telefono via LAN (foglio di condivisione). Commit. |
+| **M6** | PWA, rifinitura, README | vite-plugin-pwa, icone, manifest; cura delle animazioni e del "cozy"; misura degli fps; README con avvio e "Come creare un nuovo tema" (passo passo con un mini tema d'esempio). | `vite build && vite preview`: offline dopo il primo caricamento (DevTools offline + ricarica). Profilo delle prestazioni con CPU rallentata 4×. Peso finale del bundle. Commit. |
+
+Tempo indicativo: M1 e M2 sono le più lunghe (M2 contiene la sensazione di gioco); M4-M6 sono più meccaniche.
+
+---
+
+## 8. Decisioni aperte
+
+D1 e D2 sono state decise dall'utente; per le altre vale il default.
+
+| # | Decisione | Default proposto |
+|---|---|---|
+| D1 | **Versione di Phaser.** | **Deciso: Phaser 4.2** (4.2.1). Resta confinato in `engine/ui`. |
+| D2 | **Dove provarlo sul telefono.** | **Deciso: solo rete locale.** `npm run dev` ascolta già su tutte le interfacce (`vite --host`); il README spiega come aprirlo dal telefono. Nessun deploy. Per la PWA offline sul telefono servirà https (hosting da decidere più avanti). |
+| D3 | Turno del giorno interrotto (pagina chiusa a metà) | Conta come giocato; si salva il riepilogo parziale. |
+| D4 | Turno libero dopo aver giocato quello del giorno | Sempre disponibile. |
+| D5 | Ordine dei passi | Macchiato: l'ordine conta (latte dopo il caffè). Cappuccino: non conta. |
+| D6 | Cacao del cappuccino | Accettato con o senza; nessuna variante "con cacao" nell'ordine. |
+| D7 | Vetro nella fase 1 | Sullo scaffale come contenitore "trappola"; il marocchino è pronto come fixture e si attiva con due righe. |
+| D8 | Cliente che perde la pazienza | Se ne va arrabbiato, conta come errore, mancia 0, ⬛ nel testo condiviso. |
+| D9 | Arte | SVG scritte a mano nella cartella del tema; clienti composti da parti (corpo, capelli, accessorio) ricolorabili; font di sistema. |
+| D10 | Titoli dello scontrino | In italiano anche nella versione inglese (come le bevande), con un sottotitolo tradotto. |
+| D11 | Valuta delle mance | Euro, formattati secondo la lingua (`€ 0,30` / `€0.30`). |
+| D12 | Numero del giorno nel testo condiviso | #1 = 1 dicembre 2026 (`dailyEpoch` nel tema). |

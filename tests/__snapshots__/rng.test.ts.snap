@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`rng > mulberry32 is reproducible and pinned to known values 1`] = `
+[
+  601103,
+  448290,
+  852465,
+  669734,
+  174813,
+]
+`;

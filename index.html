@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#3b2a22">
+<title>Il Solito</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>
+  html, body { margin: 0; height: 100%; background: #3b2a22; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #game { position: fixed; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #game canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

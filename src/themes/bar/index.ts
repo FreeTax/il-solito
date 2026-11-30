@@ -1,0 +1,64 @@
+// The "bar" theme: an Italian coffee bar. Pure data + art + texts; the engine never imports it directly.
+
+import type { ThemeDefinition } from '../../engine/core/types';
+import { customerArt, customers } from './customers';
+import en from './i18n/en.json';
+import it from './i18n/it.json';
+import { recipes } from './recipes';
+import { sounds } from './sounds';
+import { containers, ingredients, stations } from './stations';
+
+const artFiles = import.meta.glob<string>('./art/*.svg', { eager: true, query: '?url', import: 'default' });
+const art: Record<string, string> = {};
+for (const [path, url] of Object.entries(artFiles)) art[path.replace(/^.*\/(.+)\.svg$/, '$1')] = url;
+
+const barTheme: ThemeDefinition = {
+  id: 'bar',
+  version: 1,
+  title: 'Il Solito',
+  storageNamespace: 'ilsolito',
+  dailyEpoch: '2026-12-01',
+  shareEmoji: '☕',
+  palette: {
+    background: 0x3b2a22,
+    wall: 0xf3dfc1,
+    wallStripe: 0xecd3b0,
+    counter: 0x8a5a3c,
+    counterTop: 0xb07a50,
+    floor: 0x5a3b2a,
+    panel: 0xfff4e3,
+    panelDark: 0xe7cfa9,
+    accent: 0xd9643a,
+    good: 0x6a9a4b,
+    bad: 0xc8453a,
+    text: 0x3b2a22,
+    textLight: 0xfff8ee,
+    paper: 0xfffdf7,
+  },
+  art,
+  backdropArt: 'backdrop',
+  containers,
+  ingredients,
+  stations,
+  recipes,
+  customers,
+  customerArt,
+  shift: {
+    customers: 10,
+    recipePool: ['caffe', 'macchiato', 'cappuccino'],
+    patienceSec: { start: 30, end: 14 },
+    arrivalGapSec: { start: 1.6, end: 0.6 },
+  },
+  scoring: { acceptableFactor: 2, baseTipCents: 30, tipRoundCents: 10, happyMinPatience: 0.25 },
+  titles: [
+    { minScore: 0, key: 'title.stagista' },
+    { minScore: 25, key: 'title.garzone' },
+    { minScore: 50, key: 'title.barista' },
+    { minScore: 75, key: 'title.provetto' },
+    { minScore: 90, key: 'title.re' },
+  ],
+  sounds,
+  i18n: { it, en },
+};
+
+export default barTheme;
