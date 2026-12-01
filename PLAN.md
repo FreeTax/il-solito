@@ -4,6 +4,8 @@ Stato: **approvato** (30/11/2026). Scelte dell'utente: Phaser **4.2** (non 3), t
 
 Dopo M6 l'utente ha approvato (30/11/2026) due milestone in più, **M7 ora di punta** e **M8 menu del bar**: sono descritte nella sezione 10. Il gioco è pubblicato su <https://freetax.github.io/il-solito/> e ogni push su `master` lo aggiorna.
 
+La **fase 2** (serie e statistiche, bevande da sbloccare, clienti abituali) segue le decisioni dell'utente in [docs/fase2-decisioni.md](docs/fase2-decisioni.md): milestone M9-M11, sezione 11.
+
 Principio guida: codice semplice e a bassa manutenzione. Il motore è diviso in due:
 
 - `src/engine/core/`: TypeScript puro, **senza Phaser**. Contiene la logica (valutazione, PRNG, turno, punteggio) ed è tutto testato con Vitest.
@@ -506,3 +508,21 @@ Come è andata (M8):
 - Ordini doppi: probabilità dal 15% al 40% durante il turno, pazienza × 1,5 per l'ordine doppio, mancia per ogni cosa servita. I cornetti si ordinano solo insieme a una bevanda. `version` del tema bar: 3.
 - Motore: interazione `pick` e vista `PickStation`, `span` delle postazioni con il layout calcolato in `engine/ui/layout.ts` (`stationsLayout`), ingredienti `layer: 'item'` disegnati sul contenitore, nomi lunghi nel fumetto su due righe, scontrino con la seconda cosa dell'ordine su una riga a parte. Il tema bubbletea non è cambiato (tre postazioni: resta la fila grande).
 
+
+---
+
+## 11. Fase 2: serie (M9), bevande da sbloccare (M10), clienti abituali (M11)
+
+Decisioni dell'utente: [docs/fase2-decisioni.md](docs/fase2-decisioni.md). Una milestone, un commit e un push per funzione, nell'ordine.
+
+### M9: serie e statistiche
+
+Stato: **fatta** (01/12/2026).
+
+- **Serie** in `engine/core/streak.ts`: funzioni pure sulle chiavi di data di Roma (`addDays`, `daysBetween`, `computeStreak`, `monthInfo`...). Un giorno conta appena il turno del giorno viene **iniziato**. La serie si ricalcola ogni volta ripercorrendo i giorni dal primo giocato a oggi: nessuno stato da tenere in pari, solo l'elenco dei giorni.
+- **Caffè sospeso** = `freeze` generico: uno ogni `freezeEvery` (7) giorni di serie, massimo `maxFreezes` (2). Un giorno saltato ne consuma uno: la serie sopravvive ma non cresce. Oggi non è mai "saltato" fino a mezzanotte di Roma. Il nome viene dal tema (`streak.freeze`).
+- **Storico** in `services/history.ts`, chiave `<ns>:history`: `{ v: 1, days: { "2026-12-01": [punteggio, mance, servite, clienti, errori, combo, completo] } }`, circa 13 KB l'anno. Array vuoto = turno iniziato e nessun cliente ancora finito. I campi nuovi si aggiungono in coda. **Migrazione**: se lo storico non c'è, si crea dall'ultimo record `<ns>:daily` (chi giocava prima di M9 non riparte da zero). `markDailyStarted` e `saveDailyProgress` (`services/dailyRecord.ts`) aggiornano anche lo storico.
+- **Dove si vede**: un bollino "🔥 n" sul pulsante del turno del giorno; la riga "Giorni di fila" sullo scontrino (schermo e PNG) e "🔥 n" in fondo al testo condiviso; la scena **«Il tuo bancone»** (`StatsScene`) con serie, record della serie, caffè sospesi disponibili, traguardi, sei record (giorni giocati, punteggio medio e migliore, mance e combo record, mance dei turni del giorno) e il calendario del mese con giorni giocati, coperti dal caffè sospeso e saltati (si sfogliano i mesi; toccando un giorno se ne vedono punteggio e mance).
+- **Traguardi** a 7, 30 e 100 giorni (`streak.milestones`), solo prestigio: lo scontrino del giorno in cui si raggiungono lo stampa ("Traguardo: Di casa!"), il bancone li mostra. Nessun bonus sulle mance.
+
+Default scelti: un turno libero non conta per la serie; la serie compare nel testo condiviso solo nel turno del giorno; i giorni coperti dal caffè sospeso non allungano la serie; i caffè sospesi restano da parte anche dopo che la serie si è rotta (in pratica a quel punto sono già stati spesi).

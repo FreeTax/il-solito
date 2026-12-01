@@ -43,5 +43,10 @@
   "recipe.cornetto_vuoto.desc": "Cornetto semplice sul piattino",
   "recipe.cornetto_crema.desc": "Cornetto ripieno di crema sul piattino",
   "recipe.cornetto_marmellata.desc": "Cornetto ripieno di marmellata sul piattino",
-  "recipe.cornetto_cioccolato.desc": "Cornetto ripieno di cioccolato sul piattino"
+  "recipe.cornetto_cioccolato.desc": "Cornetto ripieno di cioccolato sul piattino",
+  "stats.freeze.help": "Il caffè sospeso: ne guadagni uno ogni {every} giorni di fila (massimo {max}) e ti copre un giorno saltato.",
+  "streak.freeze": "Caffè sospeso",
+  "streak.milestone.100": "Istituzione del quartiere",
+  "streak.milestone.30": "Di casa",
+  "streak.milestone.7": "Faccia nota"
 }

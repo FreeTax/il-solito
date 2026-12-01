@@ -19,6 +19,8 @@ export type TParams = Record<string, string | number>;
 export interface I18n {
   readonly lang: Lang;
   t(key: string, params?: TParams): string;
+  /** Whether a key has a text (in the current language or the Italian fallback). */
+  has(key: string): boolean;
   /** Saves the choice and notifies listeners (scenes restart to redraw their texts). */
   setLang(lang: Lang): void;
   onChange(listener: (lang: Lang) => void): () => void;
@@ -82,6 +84,7 @@ export function createI18n(opts: I18nOptions): I18n {
       return lang;
     },
     t,
+    has: (key) => tables[lang][key] !== undefined || tables.it[key] !== undefined,
     setLang(next: Lang) {
       opts.storage.set(LANG_KEY, next);
       if (next === lang) return;

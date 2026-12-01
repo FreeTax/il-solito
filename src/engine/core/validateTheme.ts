@@ -105,6 +105,13 @@ export function validateTheme(theme: ThemeDefinition): string[] {
     needText(`${t.key}.sub`, 'titles');
   }
   if (theme.backdropArt) needArt(theme.backdropArt, 'backdrop');
+  const st = theme.streak;
+  if (st) {
+    if (st.freezeEvery !== undefined && !(st.freezeEvery >= 1)) problems.push('streak: freezeEvery must be at least 1');
+    if (st.maxFreezes !== undefined && !(st.maxFreezes >= 0)) problems.push('streak: maxFreezes must be 0 or more');
+    const ms = st.milestones ?? [];
+    if (ms.some((m, i) => !(m >= 1) || (i > 0 && m <= ms[i - 1]))) problems.push('streak: milestones must be positive and ascending');
+  }
 
   const it = Object.keys(keys('it')).sort();
   const en = new Set(Object.keys(keys('en')));

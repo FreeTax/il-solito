@@ -73,6 +73,18 @@ export function shareText(theme: ThemeDefinition, s: ShiftSummary, labels: Share
     return r ? OUTCOME_EMOJI[r.outcome] : '⬜';
   }).join('');
   const lines = [header, squares, `${labels.tips} ${labels.money} · ${labels.title}`];
+  const extras = shareExtras(s);
+  if (extras) lines.push(extras);
   if (labels.url) lines.push(labels.url);
   return lines.join('\n');
+}
+
+/** The streak emoji in the share text. */
+export const STREAK_EMOJI = '🔥';
+
+/** Last line of the share text: the streak (daily shifts), empty when there is nothing to add. */
+export function shareExtras(s: ShiftSummary): string {
+  const parts: string[] = [];
+  if (s.mode === 'daily' && (s.streak ?? 0) > 0) parts.push(`${STREAK_EMOJI} ${s.streak}`);
+  return parts.join(' · ');
 }

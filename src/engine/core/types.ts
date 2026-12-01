@@ -35,6 +35,21 @@ export interface ThemeDefinition {
   titles: TitleDef[];
   sounds: Record<SoundId, SoundDef>;
   i18n: Record<Lang, Record<string, string>>;
+  /**
+   * Daily streak (engine/core/streak.ts). Optional: defaults to a freeze every 7 days, at most 2,
+   * milestones at 7, 30 and 100 days. Texts: `streak.freeze` (the freeze's name) and, for every
+   * milestone, `streak.milestone.<n>` (optional: falls back to the generic "{n} days" text).
+   */
+  streak?: Partial<StreakRules>;
+}
+
+export interface StreakRules {
+  /** A freeze is earned every this many days of streak. */
+  freezeEvery: number;
+  /** Freezes kept in reserve at most. */
+  maxFreezes: number;
+  /** Streak lengths celebrated as milestones (prestige only). */
+  milestones: number[];
 }
 
 export interface ThemePalette {
@@ -283,4 +298,6 @@ export interface ShiftSummary {
   customers?: number;
   /** Longest streak of customers served without mistakes. */
   maxCombo?: number;
+  /** Daily shifts only: the streak of days including this one. */
+  streak?: number;
 }

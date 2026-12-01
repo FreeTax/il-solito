@@ -2,13 +2,14 @@ import Phaser from 'phaser';
 import '../phaserExtras';
 import { romeDateKey } from '../../core/daily';
 import { randomSeed } from '../../core/rng';
-import { formatDateKey, summaryCustomers } from '../../core/summary';
+import { milestoneReached, streakRules } from '../../core/streak';
+import { formatDateKey, STREAK_EMOJI, summaryCustomers } from '../../core/summary';
 import type { ShiftSummary, ThemeDefinition } from '../../core/types';
 import { getContext } from '../context';
 import { hex, MONO, textStyle } from '../draw';
 import { GAME_H, GAME_W } from '../layout';
 import type { GameStartData, ReceiptStartData } from '../sceneData';
-import { formatMoney, t } from '../text';
+import { formatMoney, milestoneName, t } from '../text';
 import { TextButton } from '../views/TextButton';
 
 const PAPER_W = 860;
@@ -88,6 +89,7 @@ export class ReceiptScene extends Phaser.Scene {
         fontStyle: bold ? 'bold' : 'normal',
       });
       if (align === 'center') txt.setOrigin(0.5, 0);
+      if (txt.width > PAPER_W - 70) txt.setScale((PAPER_W - 70) / txt.width);
       paper.add(txt);
       y += size * 1.42;
       return txt;
@@ -116,9 +118,12 @@ export class ReceiptScene extends Phaser.Scene {
     line(cols(t('receipt.served'), `${s.served}/${summaryCustomers(this.theme, s)}`), 34, p.text, true);
     line(cols(t('receipt.errors'), String(s.errors)), 34, p.text, true);
     line(cols(t('receipt.combo'), String(s.maxCombo ?? 0)), 34, p.text, true);
+    if (s.mode === 'daily' && s.streak) line(cols(t('receipt.streak'), `${s.streak} ${STREAK_EMOJI}`), 34, p.text, true);
     line(cols(t('receipt.tips'), formatMoney(s.totalTipsCents)), 34, p.text, true);
     line(cols(t('receipt.score'), `${s.score}/100`), 34, p.text, true);
     rule('=');
+    const milestone = s.mode === 'daily' && s.streak ? milestoneReached(s.streak, streakRules(this.theme.streak)) : null;
+    if (milestone) line(t('receipt.milestone', { name: milestoneName(milestone) }), 34, p.accent, true, 'center');
     y += 8;
     const title = this.add.text(0, y, t(s.titleKey), textStyle(66, p.accent, { fontStyle: '900' })).setOrigin(0.5, 0);
     paper.add(title);

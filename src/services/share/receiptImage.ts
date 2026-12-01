@@ -3,7 +3,8 @@
 // ShiftSummary from engine/core, the theme (title, palette, drink names) and a `t` function.
 
 import { fnv1a32, mulberry32 } from '../../engine/core/rng';
-import { formatDateKey, recordAt, summaryCustomers } from '../../engine/core/summary';
+import { milestoneReached, streakRules } from '../../engine/core/streak';
+import { formatDateKey, recordAt, STREAK_EMOJI, summaryCustomers } from '../../engine/core/summary';
 import type { Lang, OrderRecord, ShiftSummary, ThemeDefinition } from '../../engine/core/types';
 import { canEncodePalettePng, encodePalettePng, quantize } from './pngPalette';
 import { formatEuro, receiptLabeler, type TFunction } from './receiptTexts';
@@ -61,10 +62,13 @@ function makeCanvas(w: number, h: number, opts: ReceiptImageOptions): ReceiptCan
   throw new Error('No canvas available to draw the receipt');
 }
 
+const LINE_H = 46;
+
 /** Paper height for a given number of order rows (deterministic, so the canvas is sized once). */
-function paperHeight(rows: number, complete: boolean): number {
+function paperHeight(rows: number, complete: boolean, extraLines: number): number {
   return (
     (complete ? 0 : 36) + // "shift not finished" line
+    extraLines * LINE_H + // streak, milestone, ...
     TOOTH + // top edge
     330 + // header: shop name, sub line, mode, date
     70 + // column header
@@ -87,7 +91,10 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
   const ink = css(pal.text);
   const accent = css(pal.accent);
   const rows = summary.orders;
-  const paperH = paperHeight(rows.length, summary.complete);
+  const streak = summary.mode === 'daily' && summary.streak ? summary.streak : 0;
+  const milestone = streak ? milestoneReached(streak, streakRules(theme.streak)) : null;
+  const totalsExtra = streak ? 1 : 0;
+  const paperH = paperHeight(rows.length, summary.complete, totalsExtra + (milestone ? 1 : 0));
   const height = MARGIN_TOP + paperH + MARGIN_BOTTOM;
   const canvas = makeCanvas(RECEIPT_WIDTH, height, opts);
   const ctx = canvas.getContext('2d') as Ctx2D | null;
@@ -214,6 +221,10 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
   kv(ctx, label('receipt.errors'), String(summary.errors), left, right, y);
   y += 46;
   kv(ctx, label('receipt.combo'), String(summary.maxCombo ?? 0), left, right, y);
+  if (streak) {
+    y += LINE_H;
+    kv(ctx, label('receipt.streak'), `${streak} ${STREAK_EMOJI}`, left, right, y);
+  }
   y += 30;
   dashed(ctx, left, right, y, ink, true);
   y += 64;
@@ -233,6 +244,18 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
     square(ctx, mid - rowW / 2 + i * (size + gap), y, size, OUTCOME_COLORS[o]);
   }
   y += size + 44;
+
+  // ---- Milestone of the streak (prestige) ----
+  if (milestone) {
+    const key = `streak.milestone.${milestone}`;
+    const own = opts.t(key);
+    const name = own && own !== key ? own : label('streak.milestone', { n: milestone });
+    ctx.fillStyle = accent;
+    ctx.textAlign = 'center';
+    ctx.font = `bold 32px ${MONO}`;
+    ctx.fillText(label('receipt.milestone', { name }), mid, y, right - left);
+    y += LINE_H;
+  }
 
   // ---- Title stamp ----
   ctx.fillStyle = ink;

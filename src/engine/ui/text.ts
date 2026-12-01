@@ -20,3 +20,13 @@ export function t(key: string, params?: TParams): string {
 export function formatMoney(cents: number): string {
   return current ? current.money(cents) : (cents / 100).toFixed(2);
 }
+
+/** Whether a text key exists (to fall back on a generic text when a theme leaves one out). */
+export function hasText(key: string): boolean {
+  return current ? current.has(key) : false;
+}
+
+/** The theme's name for a streak milestone, or the generic "{n} days in a row". */
+export function milestoneName(n: number): string {
+  return hasText(`streak.milestone.${n}`) ? t(`streak.milestone.${n}`) : t('streak.milestone', { n });
+}

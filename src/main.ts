@@ -6,13 +6,14 @@ import { GameScene } from './engine/ui/scenes/GameScene';
 import { MenuScene } from './engine/ui/scenes/MenuScene';
 import { PauseScene } from './engine/ui/scenes/PauseScene';
 import { ReceiptScene } from './engine/ui/scenes/ReceiptScene';
+import { StatsScene } from './engine/ui/scenes/StatsScene';
 import { createServices } from './services';
 import { connectGameEvents } from './services/gameHooks';
 import { registerServiceWorker } from './services/pwa';
 
 const services = createServices(theme);
 connectGameEvents(theme, services);
-const game = createGame('game', theme, services, [MenuScene, GameScene, PauseScene, ReceiptScene]);
+const game = createGame('game', theme, services, [MenuScene, GameScene, PauseScene, ReceiptScene, StatsScene]);
 registerServiceWorker();
 
 // Dev only: lets automated checks read the game state from the browser console.

@@ -74,6 +74,7 @@ export class GameScene extends Phaser.Scene {
   private dateKey = '';
   private seed = 0;
   private dayNumber = 0;
+  private streak: number | undefined;
   private shift!: ShiftController;
   private tipsCents = 0;
   private ended = false;
@@ -89,6 +90,7 @@ export class GameScene extends Phaser.Scene {
     this.dateKey = data.dateKey ?? romeDateKey();
     this.seed = data.seed ?? (this.mode === 'daily' ? dailySeed(theme.id, theme.version, this.dateKey) : randomSeed());
     this.dayNumber = data.dayNumber ?? (this.mode === 'daily' ? dayNumber(this.dateKey, theme.dailyEpoch) : 0);
+    this.streak = this.mode === 'daily' ? data.streak : undefined;
   }
 
   create(): void {
@@ -223,6 +225,7 @@ export class GameScene extends Phaser.Scene {
     if (this.ended) return;
     this.ended = true;
     const summary = buildSummary(this.theme, this.mode, this.dateKey, this.dayNumber, records, true);
+    if (this.streak) summary.streak = this.streak;
     gameEvents.emit('shift:end', { summary });
     this.stopPour();
     this.time.delayedCall(500, () => this.cameras.main.fadeOut(350, 0x3b, 0x2a, 0x22));

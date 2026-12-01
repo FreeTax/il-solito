@@ -2,15 +2,18 @@ import Phaser from 'phaser';
 import { dailySeed, dayNumber, msUntilRomeMidnight, romeDateKey } from '../../core/daily';
 import { randomSeed } from '../../core/rng';
 import type { Lang } from '../../core/types';
+import { STREAK_EMOJI } from '../../core/summary';
 import { markDailyStarted, readDaily } from '../../../services/dailyRecord';
+import { readStreak } from '../../../services/history';
 import { LANGS } from '../../../services/i18n';
 import { getContext } from '../context';
 import { formatCountdown } from '../formatCountdown';
 import { GAME_H, GAME_W } from '../layout';
-import type { GameStartData, ReceiptStartData } from '../sceneData';
+import type { GameStartData, ReceiptStartData, StatsStartData } from '../sceneData';
 import { addMenuButton, css } from '../views/MenuButton';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const DAILY_Y = 1290;
 
 /** Title, "Turno libero", "Il turno del giorno" (one try per Rome date) and the language switch. */
 export class MenuScene extends Phaser.Scene {
@@ -40,14 +43,14 @@ export class MenuScene extends Phaser.Scene {
     // Title.
     const heroArt = theme.containers[0]?.art;
     if (heroArt && this.textures.exists(heroArt)) {
-      const img = this.add.image(cx, 520, heroArt);
+      const img = this.add.image(cx, 470, heroArt);
       img.setScale(Math.min(300 / img.width, 260 / img.height));
     }
     this.add
-      .text(cx, 760, theme.title, { fontFamily: FONT, fontSize: '150px', fontStyle: 'bold', color: css(p.text) })
+      .text(cx, 690, theme.title, { fontFamily: FONT, fontSize: '150px', fontStyle: 'bold', color: css(p.text) })
       .setOrigin(0.5);
     this.add
-      .text(cx, 870, t('menu.tagline'), {
+      .text(cx, 800, t('menu.tagline'), {
         fontFamily: FONT,
         fontSize: '44px',
         fontStyle: 'italic',
@@ -60,7 +63,7 @@ export class MenuScene extends Phaser.Scene {
     // Free shift.
     addMenuButton(this, {
       x: cx,
-      y: 1120,
+      y: 1040,
       w: 820,
       h: 210,
       label: t('menu.free'),
@@ -75,10 +78,11 @@ export class MenuScene extends Phaser.Scene {
     const dateKey = romeDateKey();
     const day = dayNumber(dateKey, theme.dailyEpoch);
     const record = readDaily(storage, dateKey);
+    const streak = readStreak(storage, theme, dateKey);
     if (!record) {
       addMenuButton(this, {
         x: cx,
-        y: 1400,
+        y: DAILY_Y,
         w: 820,
         h: 210,
         label: t('menu.daily'),
@@ -91,7 +95,7 @@ export class MenuScene extends Phaser.Scene {
     } else {
       const btn = addMenuButton(this, {
         x: cx,
-        y: 1400,
+        y: DAILY_Y,
         w: 820,
         h: 210,
         label: t('menu.daily.played'),
@@ -114,18 +118,52 @@ export class MenuScene extends Phaser.Scene {
       if (summary && this.scene.get('Receipt')) {
         addMenuButton(this, {
           x: cx,
-          y: 1600,
+          y: 1488,
           w: 560,
-          h: 120,
+          h: 100,
           label: t('menu.daily.receipt'),
           fill: p.panel,
           shadow: p.panelDark,
           textColor: p.text,
-          labelSize: 44,
+          labelSize: 40,
           onClick: () => this.scene.start('Receipt', { summary } satisfies ReceiptStartData),
         });
       }
     }
+    // The streak: a badge on the daily button (alive until midnight even if today is not played yet).
+    if (streak.current > 0) this.addStreakBadge(cx + 410 - 20, DAILY_Y - 105, streak.current, streak.playedToday);
+
+    // «Il tuo bancone»: streak, records and calendar.
+    if (this.scene.get('Stats')) {
+      addMenuButton(this, {
+        x: cx,
+        y: 1640,
+        w: 560,
+        h: 110,
+        label: t('menu.stats'),
+        fill: p.panel,
+        shadow: p.panelDark,
+        textColor: p.text,
+        labelSize: 44,
+        onClick: () => this.scene.start('Stats', {} satisfies StatsStartData),
+      });
+    }
+  }
+
+  /** A round-cornered pill "🔥 n" pinned to the top-right corner of the daily button. */
+  private addStreakBadge(right: number, y: number, n: number, playedToday: boolean): void {
+    const p = getContext(this).theme.palette;
+    const label = this.add
+      .text(0, 0, `${STREAK_EMOJI} ${n}`, { fontFamily: FONT, fontSize: '46px', fontStyle: 'bold', color: css(playedToday ? p.textLight : p.text) })
+      .setOrigin(0.5);
+    const w = label.width + 56;
+    const h = 76;
+    const g = this.add.graphics({ x: right - w / 2, y });
+    g.fillStyle(darken(p.accent), 1).fillRoundedRect(-w / 2, -h / 2 + 6, w, h, h / 2);
+    g.fillStyle(playedToday ? p.accent : p.paper, 1).fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    g.lineStyle(5, p.accent, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    label.setPosition(right - w / 2, y).setDepth(1);
+    this.tweens.add({ targets: [g, label], scale: { from: 0.6, to: 1 }, duration: 380, ease: 'Back.easeOut' });
   }
 
   /** Sound on/off, saved in storage by the audio service. */
@@ -163,6 +201,7 @@ export class MenuScene extends Phaser.Scene {
       seed: dailySeed(theme.id, theme.version, dateKey),
       dateKey,
       dayNumber: dayNumber(dateKey, theme.dailyEpoch),
+      streak: readStreak(services.storage, theme, dateKey).current,
     });
   }
 

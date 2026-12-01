@@ -4,6 +4,7 @@
 // try); GameScene updates the summary after every customer and sets 'done' at the end.
 
 import type { OrderRecord, ShiftSummary } from '../engine/core/types';
+import { recordDailyStart, recordDailySummary } from './history';
 import type { KeyValueStore } from './storage';
 
 export const DAILY_KEY = 'daily';
@@ -41,9 +42,10 @@ export function hasPlayedDaily(storage: KeyValueStore, dateKey: string): boolean
   return readDaily(storage, dateKey) !== null;
 }
 
-/** Call right before starting the daily shift. */
+/** Call right before starting the daily shift. The day also counts for the streak from now on. */
 export function markDailyStarted(storage: KeyValueStore, dateKey: string): void {
   storage.set<DailyRecord>(DAILY_KEY, { dateKey, status: 'started' });
+  recordDailyStart(storage, dateKey);
 }
 
 /** Call after every customer (complete = false) and at the end of the shift (complete = true). */
@@ -53,4 +55,5 @@ export function saveDailyProgress(storage: KeyValueStore, summary: ShiftSummary)
     status: summary.complete ? 'done' : 'started',
     summary,
   });
+  recordDailySummary(storage, summary);
 }

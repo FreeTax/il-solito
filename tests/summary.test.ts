@@ -36,4 +36,11 @@ describe('summary and share text', () => {
     const sum = buildSummary(theme, 'free', '2026-12-03', 3, [{ ...rec('perfect', 40), combo: 4 }, { ...rec('wrong', 0), combo: 0 }], true);
     expect(sum).toMatchObject({ maxCombo: 4, customers: 12 });
   });
+  it('daily text ends with the streak; free shifts never show it', () => {
+    const labels = { freeMode: 'Turno libero', tips: 'Mance', title: 'Barista', money: '€ 2,30' };
+    expect(shareText(theme, { ...s, streak: 7 }, labels).split('\n')).toEqual([
+      'Il Solito #3 ☕ 03/12/2026', '🟩🟨🟥⬛🟩🟩🟩🟩🟩🟩⬜⬜', 'Mance € 2,30 · Barista', '🔥 7',
+    ]);
+    expect(shareText(theme, { ...s, mode: 'free', streak: 7 }, labels).split('\n')).toHaveLength(3);
+  });
 });

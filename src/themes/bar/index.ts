@@ -67,6 +67,8 @@ const barTheme: ThemeDefinition = {
   ],
   sounds,
   i18n: { it, en },
+  // The freeze is the «caffè sospeso» (texts in i18n: streak.freeze, streak.milestone.<n>).
+  streak: { freezeEvery: 7, maxFreezes: 2, milestones: [7, 30, 100] },
 };
 
 export default barTheme;

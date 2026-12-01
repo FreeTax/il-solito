@@ -43,5 +43,10 @@
   "recipe.cornetto_vuoto.desc": "A plain croissant on a saucer",
   "recipe.cornetto_crema.desc": "A custard-filled croissant on a saucer",
   "recipe.cornetto_marmellata.desc": "A jam-filled croissant on a saucer",
-  "recipe.cornetto_cioccolato.desc": "A chocolate-filled croissant on a saucer"
+  "recipe.cornetto_cioccolato.desc": "A chocolate-filled croissant on a saucer",
+  "stats.freeze.help": "Caffè sospeso, a coffee paid forward: you earn one every {every} days in a row (up to {max}), and it covers a missed day.",
+  "streak.freeze": "Caffè sospeso",
+  "streak.milestone.100": "Istituzione · a local legend",
+  "streak.milestone.30": "Di casa · one of the family",
+  "streak.milestone.7": "Faccia nota · a familiar face"
 }

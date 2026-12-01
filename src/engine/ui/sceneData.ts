@@ -15,9 +15,16 @@ export interface GameStartData {
   seed: number;
   dateKey: string;
   dayNumber: number;
+  /** Daily shifts: the streak of days including this one (printed on the receipt and shared). */
+  streak?: number;
 }
 
 /** MenuScene → scene.start('Receipt', data), to see today's daily receipt again. */
 export interface ReceiptStartData {
   summary: ShiftSummary;
+}
+
+/** MenuScene → scene.start('Stats', data): «Il tuo bancone»; `month` = calendar page shown. */
+export interface StatsStartData {
+  month?: { year: number; month: number };
 }
