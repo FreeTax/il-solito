@@ -7,11 +7,13 @@ import { pourFinished, pourStep, rampFactor, releasePour, startPour, type PourSt
 import { mulberry32, randomSeed } from '../../core/rng';
 import { generateShiftPlan, ShiftController, type SeatedCustomer } from '../../core/shift';
 import { buildSummary } from '../../core/summary';
-import { targetBand } from '../../core/targets';
+import { newlyUnlocked, themeForShift, unlockedRecipes } from '../../core/progression';
+import { processGauge, targetBand } from '../../core/targets';
 import type {
   ContainerDef, CustomerOrder, EvaluationResult, GameMode, Id, IngredientDef, Interaction, OrderRecord, PreparedDrink,
   RecipeDef, ThemeDefinition,
 } from '../../core/types';
+import { readProgress } from '../../../services/progress';
 import { getContext } from '../context';
 import type { GameStartData, ReceiptStartData } from '../sceneData';
 import { mix, panelTexture, textStyle } from '../draw';
@@ -76,6 +78,10 @@ export class GameScene extends Phaser.Scene {
   private dayNumber = 0;
   private streak: number | undefined;
   private shift!: ShiftController;
+  /** The theme as installed (progression and all); this.theme is the one of this shift. */
+  private baseTheme!: ThemeDefinition;
+  /** Tips earned in total before this shift (for the receipt's "new drink unlocked"). */
+  private tipsBefore = 0;
   private tipsCents = 0;
   private ended = false;
 
@@ -94,7 +100,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.theme = getContext(this).theme;
+    const { theme, services } = getContext(this);
+    this.baseTheme = theme;
+    this.tipsBefore = readProgress(services.storage).tipsCents;
+    // Unlocked recipes join the free shift only: the daily shift is the same for everyone.
+    this.theme = themeForShift(theme, this.mode === 'free' ? unlockedRecipes(theme, this.tipsBefore) : []);
     this.ingredients = new Map(this.theme.ingredients.map((i) => [i.id, i]));
     this.containers = new Map(this.theme.containers.map((c) => [c.id, c]));
     this.drink = emptyDrink();
@@ -226,6 +236,8 @@ export class GameScene extends Phaser.Scene {
     this.ended = true;
     const summary = buildSummary(this.theme, this.mode, this.dateKey, this.dayNumber, records, true);
     if (this.streak) summary.streak = this.streak;
+    const unlocked = newlyUnlocked(this.baseTheme, this.tipsBefore, this.tipsBefore + summary.totalTipsCents);
+    if (unlocked.length) summary.unlocked = unlocked;
     gameEvents.emit('shift:end', { summary });
     this.stopPour();
     this.time.delayedCall(500, () => this.cameras.main.fadeOut(350, 0x3b, 0x2a, 0x22));
@@ -402,7 +414,9 @@ export class GameScene extends Phaser.Scene {
     selectContainer(this.drink, id);
     this.cup?.destroy();
     const def = this.containers.get(id)!;
-    this.cup = new ContainerView(this, LAYOUT.workCentreX, this.sl.cupBottomY, def, this.ingredients, this.theme.palette).setDepth(10);
+    // Many rows of stations leave a shorter work spot: tall containers shrink to fit under the spouts.
+    const fit = Math.min(1, (this.sl.cupBottomY - LAYOUT.spoutY - 40) / def.displayHeight);
+    this.cup = new ContainerView(this, LAYOUT.workCentreX, this.sl.cupBottomY, def, this.ingredients, this.theme.palette, fit).setDepth(10);
     this.cup.setScale(0.6).setAlpha(0);
     this.tweens.add({ targets: this.cup, scale: 1, alpha: 1, duration: 220, ease: 'Back.easeOut' });
     this.shelf.setSelected(id);
@@ -460,7 +474,9 @@ export class GameScene extends Phaser.Scene {
   private flushDrip(pour: ActivePour): void {
     if (pour.state.dripLeft > 0 && this.drink.container) {
       const cap = this.containers.get(this.drink.container)!.capacity;
-      const spilled = addIngredient(this.drink, pour.ingredient.id, pour.state.dripLeft, pour.state.dripLeft, cap);
+      const ing = pour.ingredient;
+      const volume = ing.layer === 'process' ? 0 : ing.unit === 'ml' ? pour.state.dripLeft : pour.state.dripLeft * (ing.volumePerUnit ?? 0);
+      const spilled = addIngredient(this.drink, ing.id, pour.state.dripLeft, volume, cap);
       if (spilled > 0) this.onSpill(spilled, pour.ingredient);
     }
     pour.state.dripLeft = 0;
@@ -587,15 +603,25 @@ export class GameScene extends Phaser.Scene {
     if (!this.cup) return;
     const recipe = this.currentRecipe();
     const pouring = this.pour && !pourFinished(this.pour.state) ? this.pour.ingredient.id : null;
-    const band = recipe
-      ? targetBand(recipe, this.drink, pouring, (id) => this.isLevelIngredient(id), this.theme.scoring.acceptableFactor)
-      : null;
+    const pouringDef = pouring ? this.ingredients.get(pouring) : undefined;
+    const band =
+      recipe && pouringDef?.layer !== 'process'
+        ? targetBand(recipe, this.drink, pouring, (id) => this.mlPerUnit(id), this.theme.scoring.acceptableFactor)
+        : null;
     this.cup.redraw(this.drink, band, !!pouring, dtMs);
+    // A process step (shaking): its timer gauge while it runs and once started.
+    const processId =
+      pouringDef?.layer === 'process'
+        ? pouringDef.id
+        : recipe?.steps.find((st) => this.ingredients.get(st.ingredient)?.layer === 'process' && this.drink.segments.some((sg) => sg.ingredient === st.ingredient))?.ingredient;
+    if (recipe && processId) this.cup.drawProcess(processGauge(recipe, this.drink, processId, this.theme.scoring.acceptableFactor), !!pouring);
   }
 
-  private isLevelIngredient(id: Id): boolean {
+  /** Ml one unit of an ingredient adds to the level (1 for liquids; 0 = no target band). */
+  private mlPerUnit(id: Id): number {
     const ing = this.ingredients.get(id);
-    return !!ing && (ing.unit === 'ml' || (ing.volumePerUnit ?? 0) > 0);
+    if (!ing || ing.layer === 'process') return 0;
+    return ing.unit === 'ml' ? 1 : ing.volumePerUnit ?? 0;
   }
 
   update(_time: number, delta: number): void {
@@ -613,7 +639,15 @@ export class GameScene extends Phaser.Scene {
     const pour = this.pour;
     if (pour && this.cup && this.drink.container) {
       const ml = pourStep(pour.state, dt, pour.hold.flowRate, pour.hold.rampMs, pour.hold.dripMl);
-      if (ml > 0) {
+      const ing = pour.ingredient;
+      const process = ing.layer === 'process';
+      if (ml > 0 && process) {
+        // Shaking (or any process): no stream, the container jiggles while the timer runs.
+        const cap = this.containers.get(this.drink.container)!.capacity;
+        addIngredient(this.drink, ing.id, ml, 0, cap);
+        this.cup.setAngle(Math.sin(this.time.now / 35) * 7);
+        this.cup.x = LAYOUT.workCentreX + Math.sin(this.time.now / 23) * 10;
+      } else if (ml > 0) {
         this.steamMs += dt;
         if (this.steamMs > 110 && !pour.state.released) {
           this.steamMs = 0;
@@ -621,11 +655,15 @@ export class GameScene extends Phaser.Scene {
           this.particles.steam(top.x + (Math.random() - 0.5) * this.cup.artWidth * 0.4, this.cup.rimY - 10);
         }
         const cap = this.containers.get(this.drink.container)!.capacity;
-        const spilled = addIngredient(this.drink, pour.ingredient.id, ml, ml, cap);
-        if (spilled > 0) this.onSpill(spilled, pour.ingredient);
+        const volume = ing.unit === 'ml' ? ml : ml * (ing.volumePerUnit ?? 0);
+        const spilled = addIngredient(this.drink, ing.id, ml, volume, cap);
+        if (spilled > 0) this.onSpill(spilled, ing);
         this.drawStream(pour);
       }
-      if (pourFinished(pour.state)) this.pour = null;
+      if (pourFinished(pour.state)) {
+        this.pour = null;
+        if (process) this.cup.setAngle(0).setX(LAYOUT.workCentreX);
+      }
     } else if (pour && pourFinished(pour.state)) {
       this.pour = null;
     }

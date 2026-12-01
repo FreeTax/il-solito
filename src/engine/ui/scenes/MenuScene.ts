@@ -133,21 +133,26 @@ export class MenuScene extends Phaser.Scene {
     // The streak: a badge on the daily button (alive until midnight even if today is not played yet).
     if (streak.current > 0) this.addStreakBadge(cx + 410 - 20, DAILY_Y - 105, streak.current, streak.playedToday);
 
-    // «Il tuo bancone»: streak, records and calendar.
-    if (this.scene.get('Stats')) {
+    // «Il tuo bancone» (streak, records, calendar) and «Il listino» (drinks to unlock), side by side.
+    const extras = [
+      { scene: 'Stats', label: t('menu.stats'), data: {} satisfies StatsStartData },
+      { scene: 'Board', label: t('menu.board'), data: {} },
+    ].filter((b) => this.scene.get(b.scene));
+    extras.forEach((b, i) => {
+      const w = extras.length > 1 ? 470 : 560;
       addMenuButton(this, {
-        x: cx,
+        x: cx + (i - (extras.length - 1) / 2) * (w + 30),
         y: 1640,
-        w: 560,
+        w,
         h: 110,
-        label: t('menu.stats'),
+        label: b.label,
         fill: p.panel,
         shadow: p.panelDark,
         textColor: p.text,
         labelSize: 44,
-        onClick: () => this.scene.start('Stats', {} satisfies StatsStartData),
+        onClick: () => this.scene.start(b.scene, b.data),
       });
-    }
+    });
   }
 
   /** A round-cornered pill "🔥 n" pinned to the top-right corner of the daily button. */

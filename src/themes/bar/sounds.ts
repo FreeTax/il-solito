@@ -10,6 +10,7 @@ const placeholders: Record<string, SoundDef> = {
   espresso: { synth: 'espresso', loop: true },
   steam: { synth: 'steam', loop: true },
   shake: { synth: 'shake' },
+  shaker: { synth: 'rattle', loop: true },
   select: { synth: 'clink' },
   serve: { synth: 'clink' },
   trash: { synth: 'trash' },

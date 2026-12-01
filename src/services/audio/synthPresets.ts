@@ -193,6 +193,19 @@ const shake: SynthPreset = (ctx, out) => {
   return oneShot(ctx, env, [src], 0.35);
 };
 
+/** Cocktail shaker held: ice rattling, bright noise chopped by a fast irregular LFO. */
+const rattle: SynthPreset = (ctx, out, loop) => {
+  const src = noise(ctx);
+  const bp = filter(ctx, 'bandpass', 3600, 2.2);
+  const chop = gain(ctx, 0.5);
+  const lfo = osc(ctx, 'square', 9);
+  const lfoDepth = gain(ctx, 0.5);
+  lfo.connect(lfoDepth).connect(chop.gain);
+  const env = gain(ctx);
+  src.connect(bp).connect(chop).connect(env).connect(out);
+  return voice(ctx, env, [src, lfo], loop, 0.8, 0.45, 0.05);
+};
+
 /** Cup clink: two inharmonic sines with a fast decay. */
 const clink: SynthPreset = (ctx, out) => {
   const t0 = ctx.currentTime;
@@ -333,6 +346,7 @@ export const SYNTH_PRESETS: Record<string, SynthPreset> = {
   steam,
   grind,
   shake,
+  rattle,
   clink,
   trash,
   splash,

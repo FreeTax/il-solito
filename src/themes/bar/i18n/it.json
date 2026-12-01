@@ -48,5 +48,19 @@
   "streak.freeze": "Caffè sospeso",
   "streak.milestone.100": "Istituzione del quartiere",
   "streak.milestone.30": "Di casa",
-  "streak.milestone.7": "Faccia nota"
+  "streak.milestone.7": "Faccia nota",
+  "container.coppa": "Coppa",
+  "ingredient.orzo": "Orzo",
+  "ingredient.shake": "Shaker",
+  "ingredient.ghiaccio": "Ghiaccio",
+  "ingredient.arancia": "Arancia",
+  "ingredient.grappa": "Grappa",
+  "station.orzo": "Orzo",
+  "station.shaker": "Shaker",
+  "station.retrobanco": "Retrobanco",
+  "recipe.orzo.desc": "Orzo in tazzina, per chi non vuole il caffè",
+  "recipe.latte_macchiato.desc": "Prima il latte fino alla linea, poi l'espresso",
+  "recipe.spremuta.desc": "Quattro mezze arance spremute nel vetro",
+  "recipe.corretto.desc": "Espresso con un goccio di grappa",
+  "recipe.shakerato.desc": "Ghiaccio ed espresso, agitati nello shaker"
 }

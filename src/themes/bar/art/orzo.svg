@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="240" viewBox="0 0 300 240">
+  <rect x="70" y="24" width="160" height="186" rx="26" fill="#d9a65a" stroke="#3b2a22" stroke-width="6"/>
+  <rect x="70" y="24" width="160" height="46" rx="24" fill="#e8bd73" stroke="#3b2a22" stroke-width="6"/>
+  <rect x="98" y="88" width="104" height="58" rx="12" fill="#fff4e3" stroke="#3b2a22" stroke-width="4"/>
+  <path d="M150 140 V98" stroke="#a5782f" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#e8bd73" stroke="#a5782f" stroke-width="3">
+    <ellipse cx="141" cy="106" rx="7" ry="10" transform="rotate(-30 141 106)"/>
+    <ellipse cx="159" cy="106" rx="7" ry="10" transform="rotate(30 159 106)"/>
+    <ellipse cx="141" cy="122" rx="7" ry="10" transform="rotate(-30 141 122)"/>
+    <ellipse cx="159" cy="122" rx="7" ry="10" transform="rotate(30 159 122)"/>
+    <ellipse cx="150" cy="94" rx="6" ry="9"/>
+  </g>
+  <circle cx="200" cy="47" r="9" fill="#9bc46a" stroke="#3b2a22" stroke-width="4"/>
+  <rect x="128" y="146" width="44" height="20" rx="5" fill="#9e9890" stroke="#3b2a22" stroke-width="5"/>
+  <rect x="96" y="182" width="108" height="16" rx="6" fill="#8e877e" stroke="#3b2a22" stroke-width="5"/>
+</svg>

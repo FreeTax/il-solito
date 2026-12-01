@@ -48,5 +48,19 @@
   "streak.freeze": "Caffè sospeso",
   "streak.milestone.100": "Istituzione · a local legend",
   "streak.milestone.30": "Di casa · one of the family",
-  "streak.milestone.7": "Faccia nota · a familiar face"
+  "streak.milestone.7": "Faccia nota · a familiar face",
+  "container.coppa": "Coupe",
+  "ingredient.orzo": "Barley",
+  "ingredient.shake": "Shaker",
+  "ingredient.ghiaccio": "Ice",
+  "ingredient.arancia": "Orange",
+  "ingredient.grappa": "Grappa",
+  "station.orzo": "Barley",
+  "station.shaker": "Shaker",
+  "station.retrobanco": "Back bar",
+  "recipe.orzo.desc": "Barley coffee in a small cup, caffeine-free",
+  "recipe.latte_macchiato.desc": "Milk up to the line first, then the espresso",
+  "recipe.spremuta.desc": "Four squeezed orange halves in a glass",
+  "recipe.corretto.desc": "Espresso with a drop of grappa",
+  "recipe.shakerato.desc": "Ice and espresso, shaken in the shaker"
 }

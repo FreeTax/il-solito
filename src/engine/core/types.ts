@@ -41,6 +41,19 @@ export interface ThemeDefinition {
    * milestone, `streak.milestone.<n>` (optional: falls back to the generic "{n} days" text).
    */
   streak?: Partial<StreakRules>;
+  /**
+   * Recipes unlocked by the tips earned in total (all shifts, never spent), in order. They are
+   * not in `shift.recipePool`: once unlocked they join the free shift (the daily shift never
+   * changes, so it stays the same for everyone). Stations, pick options and containers that only
+   * locked recipes use are hidden. Only the tips counter is saved on the device.
+   */
+  progression?: ProgressionStep[];
+}
+
+export interface ProgressionStep {
+  recipe: Id;
+  /** Total tips earned (cents) that unlock it. */
+  tipsCents: number;
 }
 
 export interface StreakRules {
@@ -67,6 +80,8 @@ export interface ThemePalette {
   text: number;
   textLight: number;
   paper: number;
+  /** Chalkboard of the «Il listino» scene (default: a dark green board). */
+  board?: number;
 }
 
 export interface ContainerDef {
@@ -91,9 +106,14 @@ export interface IngredientDef {
   volumePerUnit?: number;
   /**
    * How it shows in the container. 'item' = a solid piece (a pastry on a plate): its `icon` art
-   * is drawn sitting in the container. Default: a liquid layer (ml) or a dusting on top (units).
+   * is drawn sitting in the container.
+   * 'process' = not a thing but an action measured in units (e.g. seconds of shaking, from a
+   * 'hold' station with flowRate 1 = 1 unit per second): it adds no volume, shows a timer gauge
+   * above the container while it runs and a foam cap of its colour on the drink once done. Default: a liquid layer (ml) or a dusting on top (units).
    */
-  layer?: 'liquid' | 'foam' | 'topping' | 'item';
+  layer?: 'liquid' | 'foam' | 'topping' | 'item' | 'process';
+  /** 'item' only: width of one piece as a fraction of the container's liquid area (default 0.9). */
+  itemSize?: number;
 }
 
 export type Interaction =
@@ -195,6 +215,8 @@ export interface ScoringConfig {
    * adds `step` to the tip multiplier, up to `max` (e.g. 0.1 and 0.5: ×1.1, ×1.2 ... ×1.5).
    */
   combo?: { step: number; max: number };
+  /** Harder recipes tip more: each item tips × (1 + step × (difficulty − 1)), e.g. 0.25 → ×1, ×1.25, ×1.5. */
+  difficultyTipStep?: number;
 }
 
 export interface TitleDef {
@@ -300,4 +322,6 @@ export interface ShiftSummary {
   maxCombo?: number;
   /** Daily shifts only: the streak of days including this one. */
   streak?: number;
+  /** Recipes unlocked by the tips of this shift (theme.progression). */
+  unlocked?: Id[];
 }

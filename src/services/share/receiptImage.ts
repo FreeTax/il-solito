@@ -94,7 +94,8 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
   const streak = summary.mode === 'daily' && summary.streak ? summary.streak : 0;
   const milestone = streak ? milestoneReached(streak, streakRules(theme.streak)) : null;
   const totalsExtra = streak ? 1 : 0;
-  const paperH = paperHeight(rows.length, summary.complete, totalsExtra + (milestone ? 1 : 0));
+  const unlocked = summary.unlocked ?? [];
+  const paperH = paperHeight(rows.length, summary.complete, totalsExtra + (milestone ? 1 : 0) + unlocked.length);
   const height = MARGIN_TOP + paperH + MARGIN_BOTTOM;
   const canvas = makeCanvas(RECEIPT_WIDTH, height, opts);
   const ctx = canvas.getContext('2d') as Ctx2D | null;
@@ -254,6 +255,16 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
     ctx.textAlign = 'center';
     ctx.font = `bold 32px ${MONO}`;
     ctx.fillText(label('receipt.milestone', { name }), mid, y, right - left);
+    y += LINE_H;
+  }
+
+  // ---- New drinks unlocked by this shift ----
+  for (const id of unlocked) {
+    const name = theme.recipes.find((r) => r.id === id)?.name ?? id;
+    ctx.fillStyle = css(pal.good);
+    ctx.textAlign = 'center';
+    ctx.font = `bold 32px ${MONO}`;
+    ctx.fillText(`★ ${label('receipt.unlocked', { name })}`, mid, y, right - left);
     y += LINE_H;
   }
 

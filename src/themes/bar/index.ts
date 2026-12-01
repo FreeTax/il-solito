@@ -4,7 +4,7 @@ import type { ThemeDefinition } from '../../engine/core/types';
 import { customerArt, customers } from './customers';
 import en from './i18n/en.json';
 import it from './i18n/it.json';
-import { drinkIds, pastryIds, recipes } from './recipes';
+import { drinkIds, pastryIds, progression, recipes } from './recipes';
 import { sounds } from './sounds';
 import { containers, ingredients, stations } from './stations';
 
@@ -57,6 +57,8 @@ const barTheme: ThemeDefinition = {
   scoring: {
     acceptableFactor: 2, baseTipCents: 30, tipRoundCents: 10, happyMinPatience: 0.25,
     combo: { step: 0.1, max: 0.5 },
+    // Harder drinks tip more: difficulty 1, 2, 3 → ×1, ×1.25, ×1.5.
+    difficultyTipStep: 0.25,
   },
   titles: [
     { minScore: 0, key: 'title.stagista' },
@@ -69,6 +71,8 @@ const barTheme: ThemeDefinition = {
   i18n: { it, en },
   // The freeze is the «caffè sospeso» (texts in i18n: streak.freeze, streak.milestone.<n>).
   streak: { freezeEvery: 7, maxFreezes: 2, milestones: [7, 30, 100] },
+  // Phase-2 drinks, unlocked by the tips earned in total (free shift only).
+  progression,
 };
 
 export default barTheme;

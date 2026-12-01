@@ -124,6 +124,12 @@ export class ReceiptScene extends Phaser.Scene {
     rule('=');
     const milestone = s.mode === 'daily' && s.streak ? milestoneReached(s.streak, streakRules(this.theme.streak)) : null;
     if (milestone) line(t('receipt.milestone', { name: milestoneName(milestone) }), 34, p.accent, true, 'center');
+    // New drinks unlocked by this shift's tips.
+    for (const id of s.unlocked ?? []) {
+      const name = this.theme.recipes.find((r) => r.id === id)?.name ?? id;
+      line(t('receipt.unlocked', { name }), 34, p.good, true, 'center');
+    }
+    if (s.unlocked?.length) line(t('receipt.unlocked.sub'), 26, p.text, false, 'center');
     y += 8;
     const title = this.add.text(0, y, t(s.titleKey), textStyle(66, p.accent, { fontStyle: '900' })).setOrigin(0.5, 0);
     paper.add(title);

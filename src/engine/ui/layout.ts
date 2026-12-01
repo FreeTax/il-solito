@@ -42,7 +42,8 @@ export interface StationsLayout {
 
 /**
  * Up to 3 grid cells of pour/tap/pick stations fit in one big row; more go in rows of 3 cells
- * (a station takes `span` cells), with smaller cards, and the shelf below.
+ * (a station takes `span` cells), with smaller cards, and the shelf below. From three rows the
+ * cards and the shelf get smaller still (GameScene shrinks tall containers to fit the work spot).
  */
 export function stationsLayout(theme: ThemeDefinition): StationsLayout {
   const stations = theme.stations.filter((s) => s.interaction.kind !== 'select');
@@ -67,9 +68,10 @@ export function stationsLayout(theme: ThemeDefinition): StationsLayout {
   }
 
   const two = rows.length > 1;
-  const stationH = two ? 180 : 230;
-  const shelfH = two ? 170 : 212;
-  const rowGap = two ? 18 : 51;
+  const three = rows.length > 2; // three rows and more: smaller cards and shelf, containers shrink to fit
+  const stationH = three ? 150 : two ? 180 : 230;
+  const shelfH = three ? 150 : two ? 170 : 212;
+  const rowGap = three ? 14 : two ? 18 : 51;
   const bottom = two ? 1900 : 1878;
   const shelfY = bottom - shelfH / 2;
   const firstRowTop = bottom - shelfH - rows.length * (stationH + rowGap);

@@ -14,9 +14,11 @@ export interface TargetBand {
   perfectMax: number;
 }
 
-function band(step: RecipeStep, stepIndex: number, base: number, factor: number): TargetBand {
-  const centre = step.measure === 'level' ? step.target : base + step.target;
-  const tol = step.tolerance;
+function band(step: RecipeStep, stepIndex: number, base: number, factor: number, mlPerUnit: number): TargetBand {
+  // Amount steps of a unit ingredient (pieces of orange, drops of liqueur) are counted in units.
+  const k = step.measure === 'level' ? 1 : mlPerUnit;
+  const centre = step.measure === 'level' ? step.target : base + step.target * k;
+  const tol = step.tolerance * k;
   return {
     stepIndex,
     ingredient: step.ingredient,
@@ -30,15 +32,20 @@ function band(step: RecipeStep, stepIndex: number, base: number, factor: number)
 /**
  * Which band to show. `pouring` is the ingredient being poured right now (null when idle:
  * then the next step to do is shown). `isLevelIngredient` says whether an ingredient
- * changes the level (taps that add no volume get no band).
+ * changes the level (taps that add no volume get no band); a number is the ml one unit adds.
  */
 export function targetBand(
   recipe: RecipeDef,
   drink: PreparedDrink,
   pouring: Id | null,
-  isLevelIngredient: (id: Id) => boolean,
+  levelOf: (id: Id) => boolean | number,
   acceptableFactor: number,
 ): TargetBand | null {
+  const mlPerUnit = (id: Id) => {
+    const v = levelOf(id);
+    return v === true ? 1 : v === false ? 0 : v;
+  };
+  const isLevelIngredient = (id: Id) => mlPerUnit(id) > 0;
   if (!drink.container || drink.container !== recipe.container || drink.overflowed) return null;
   const segs = drink.segments;
   const last = segs[segs.length - 1];
@@ -93,9 +100,42 @@ export function targetBand(
   if (stepIndex < 0) return null;
   const step = recipe.steps[stepIndex];
   if (!isLevelIngredient(step.ingredient)) return null;
-  return band(step, stepIndex, base, acceptableFactor);
+  return band(step, stepIndex, base, acceptableFactor, mlPerUnit(step.ingredient));
 }
 
 function levelDelta(segs: PreparedDrink['segments'], k: number): number {
   return segs[k].levelAfter - (k > 0 ? segs[k - 1].levelAfter : 0);
+}
+
+/** A timer-like gauge for a 'process' step (e.g. seconds of shaking): how much is done vs the target. */
+export interface ProcessGauge {
+  ingredient: Id;
+  value: number;
+  /** Range drawn on the gauge (0..max). */
+  max: number;
+  min: number;
+  perfectMin: number;
+  perfectMax: number;
+  acceptMax: number;
+}
+
+/**
+ * The gauge of `ingredient` for a recipe: null if the recipe has no step with it. The value is the
+ * total of that ingredient in the drink (process steps are not split by order).
+ */
+export function processGauge(recipe: RecipeDef, drink: PreparedDrink, ingredient: Id, acceptableFactor: number): ProcessGauge | null {
+  const step = recipe.steps.find((s) => s.ingredient === ingredient);
+  if (!step) return null;
+  let value = 0;
+  for (const s of drink.segments) if (s.ingredient === ingredient) value += s.amount;
+  const tol = step.tolerance;
+  return {
+    ingredient,
+    value,
+    max: step.target + tol * acceptableFactor * 1.6,
+    min: Math.max(0, step.target - tol * acceptableFactor),
+    perfectMin: Math.max(0, step.target - tol),
+    perfectMax: step.target + tol,
+    acceptMax: step.target + tol * acceptableFactor,
+  };
 }

@@ -87,6 +87,14 @@ export function validateTheme(theme: ThemeDefinition): string[] {
   for (const id of theme.shift.extraItem?.pool ?? []) {
     if (!recipes.has(id)) problems.push(`shift extra items: unknown recipe "${id}"`);
   }
+  const unlockable = new Set<string>();
+  for (const step of theme.progression ?? []) {
+    if (!recipes.has(step.recipe)) problems.push(`progression: unknown recipe "${step.recipe}"`);
+    if (theme.shift.recipePool.includes(step.recipe)) problems.push(`progression: "${step.recipe}" is already in the shift pool`);
+    if (!(step.tipsCents > 0)) problems.push(`progression: "${step.recipe}" needs a threshold above 0`);
+    if (unlockable.has(step.recipe)) problems.push(`progression: "${step.recipe}" listed twice`);
+    unlockable.add(step.recipe);
+  }
   if ((theme.shift.seats ?? 1) < 1) problems.push('shift: needs at least one seat');
   if (theme.shift.customers < 1) problems.push('shift: needs at least one customer');
 

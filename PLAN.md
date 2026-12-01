@@ -525,4 +525,27 @@ Stato: **fatta** (01/12/2026).
 - **Dove si vede**: un bollino "🔥 n" sul pulsante del turno del giorno; la riga "Giorni di fila" sullo scontrino (schermo e PNG) e "🔥 n" in fondo al testo condiviso; la scena **«Il tuo bancone»** (`StatsScene`) con serie, record della serie, caffè sospesi disponibili, traguardi, sei record (giorni giocati, punteggio medio e migliore, mance e combo record, mance dei turni del giorno) e il calendario del mese con giorni giocati, coperti dal caffè sospeso e saltati (si sfogliano i mesi; toccando un giorno se ne vedono punteggio e mance).
 - **Traguardi** a 7, 30 e 100 giorni (`streak.milestones`), solo prestigio: lo scontrino del giorno in cui si raggiungono lo stampa ("Traguardo: Di casa!"), il bancone li mostra. Nessun bonus sulle mance.
 
-Default scelti: un turno libero non conta per la serie; la serie compare nel testo condiviso solo nel turno del giorno; i giorni coperti dal caffè sospeso non allungano la serie; i caffè sospesi restano da parte anche dopo che la serie si è rotta (in pratica a quel punto sono già stati spesi).
+Default scelti (M9): un turno libero non conta per la serie; la serie compare nel testo condiviso solo nel turno del giorno; i giorni coperti dal caffè sospeso non allungano la serie; i caffè sospesi restano da parte anche dopo che la serie si è rotta (in pratica a quel punto sono già stati spesi).
+
+### M10: bevande da sbloccare
+
+Stato: **fatta** (01/12/2026).
+
+- **Cosa si sblocca**: solo le bevande rinviate alla fase 2. Il menu di M8 resta tutto disponibile da subito.
+
+| Bevanda | Soglia (mance totali) | Come si fa | Novità nel motore o nel tema |
+|---|---|---|---|
+| Caffè d'orzo | 5 € | tazzina + orzo 40 ± 6 ml | postazione "Orzo" (`hold`) |
+| Latte macchiato | 15 € | vetro: latte fino a 80 ± 10 ml, poi espresso 25 ± 5 (l'ordine conta) | nessuna |
+| Spremuta d'arancia | 30 € | vetro: mezze arance (25 ml l'una) fino a 100 ± 12 ml | "Retrobanco" (`pick`: ghiaccio, arancia, grappa) |
+| Caffè corretto | 55 € | tazzina: espresso, poi una goccia di grappa (5 ml) | goccia = `unit` con volume |
+| Shakerato | 90 € | coppa: 3 cubetti di ghiaccio, espresso 40 ± 6, shaker 1,5 ± 0,4 s (ordine libero) | `layer: 'process'` (shaker), coppa, cubetti (`itemSize`) |
+
+  Distanze tra le soglie 5, 10, 15, 25, 35 €: veloce all'inizio, poi più lento. Un turno buono vale 5-10 € (un bot perfetto ne fa circa 10-13), quindi la prima bevanda arriva dopo un turno e l'ultima dopo una quindicina.
+- **Dati**: `progression` nel tema; `engine/core/progression.ts` calcola cosa è sbloccato (`unlockedRecipes`, `newlyUnlocked`, `nextUnlock`) e `themeForShift` prepara il tema del turno: le ricette sbloccate entrano nel pool del turno libero; ciò che usano solo ricette chiuse (postazioni, scelte del retrobanco, la coppa sullo scaffale) sparisce. Sul dispositivo c'è solo `<ns>:progress` = `{ v: 1, tipsCents }`, aggiornato da `gameHooks` dopo ogni cliente che lascia la mancia, in entrambe le modalità.
+- **Turno del giorno**: sempre con il menu di M8 e le sue due file di postazioni, per tutti (test: il piano non cambia con gli sblocchi; `version` del tema resta 3).
+- **Mance per difficoltà**: `scoring.difficultyTipStep: 0,25` → difficoltà 1, 2, 3 valgono × 1, × 1,25, × 1,5 per ogni cosa dell'ordine. Vale anche nel turno del giorno (uguale per tutti).
+- **Interfaccia**: lavagna **«Il listino»** (`BoardScene`, pulsante nel menu accanto a «Il tuo bancone») con mance guadagnate, barra verso la prossima bevanda, bevande sempre disponibili, sbloccate ("nuova") e chiuse (lucchetto e soglia); sullo scontrino (schermo e PNG) "Nuova bevanda: …!" quando il turno ne sblocca una. Con tutto sbloccato la terza fila (Orzo, Shaker, Retrobanco) sta sulla stessa schermata: carte da 150 px, scaffale da 5 e contenitori rimpiccioliti (`stationsLayout` a tre file, `ContainerView` con `scale`).
+- **Motore**: shaker come `hold` di un ingrediente `process` (timer sopra il contenitore, il contenitore traballa, schiuma alla fine; suono `rattle` in loop); banda bersaglio in ml anche per i passi contati in unità che hanno volume (gocce, arance); pezzi piccoli in fila dal fondo, larghi quanto il contenitore a quell'altezza.
+
+Default scelti (M10): soglie 5/15/30/55/90 €; le mance di tutti i turni (anche quello del giorno) contano per gli sblocchi; un turno può sbloccare più bevande; la stazione e il contenitore di una bevanda chiusa non si vedono; nessun avviso "nuovo" nel menu oltre alla scritta sulla lavagna.

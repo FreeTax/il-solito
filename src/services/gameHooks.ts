@@ -6,6 +6,7 @@ import { gameEvents, type GameEvents } from '../engine/core/events';
 import { buildSummary } from '../engine/core/summary';
 import type { ThemeDefinition } from '../engine/core/types';
 import { saveDailyProgress } from './dailyRecord';
+import { addTips } from './progress';
 import type { Services } from './index';
 
 export function connectGameEvents(theme: ThemeDefinition, services: Services, bus: GameEvents = gameEvents): () => void {
@@ -49,6 +50,9 @@ export function connectGameEvents(theme: ThemeDefinition, services: Services, bu
       errors: s.errors, totalTipsCents: s.totalTipsCents, titleKey: s.titleKey,
     }),
   );
+
+  // ---- Tips earned in total (they unlock new recipes, theme.progression): free and daily shifts.
+  on('order:done', (e) => addTips(storage, e.record.tipCents));
 
   // ---- Daily shift record: progress after every customer, 'done' at the end.
   on('shift:progress', (e) => {

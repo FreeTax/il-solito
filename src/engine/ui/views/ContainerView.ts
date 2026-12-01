@@ -3,7 +3,7 @@
 
 import Phaser from 'phaser';
 import '../phaserExtras';
-import type { TargetBand } from '../../core/targets';
+import type { ProcessGauge, TargetBand } from '../../core/targets';
 import type { ContainerDef, IngredientDef, PreparedDrink, ThemePalette } from '../../core/types';
 import { artSize } from '../art';
 import { hash01, mix } from '../draw';
@@ -37,11 +37,13 @@ export class ContainerView extends Phaser.GameObjects.Container {
     def: ContainerDef,
     private readonly ingredients: Map<string, IngredientDef>,
     private readonly palette: ThemePalette,
+    /** Shrinks the container when the work spot is short (many rows of stations). */
+    scale = 1,
   ) {
     super(scene, x, y);
     this.def = def;
     const size = artSize(scene.textures, def.art);
-    this.H = def.displayHeight;
+    this.H = def.displayHeight * scale;
     this.W = (size.w / size.h) * this.H;
     const fa = def.fillArea;
     this.ix = -this.W / 2 + fa.x * this.W;
@@ -115,12 +117,20 @@ export class ContainerView extends Phaser.GameObjects.Container {
     let topColor = 0;
     // Dustings (e.g. cocoa) stay at the level where they fell: on the bottom, or on top.
     const dust: { units: number; color: number; level: number; seed: number }[] = [];
-    const pieces: string[] = [];
+    const pieces: { art: string; size: number }[] = [];
+    // A process (shaking) leaves a foam cap of its colour on top of the drink.
+    let processAmount = 0;
+    let processColor = 0;
     for (const seg of drink.segments) {
       const ing = this.ingredients.get(seg.ingredient);
       if (!ing) continue;
       if (ing.layer === 'item') {
-        for (let k = 0; k < Math.round(seg.amount); k++) pieces.push(ing.icon);
+        for (let k = 0; k < Math.round(seg.amount); k++) pieces.push({ art: ing.icon, size: ing.itemSize ?? 0.9 });
+        continue;
+      }
+      if (ing.layer === 'process') {
+        processAmount += seg.amount;
+        processColor = ing.color;
         continue;
       }
       if (ing.unit === 'unit' && (ing.volumePerUnit ?? 0) === 0) {
@@ -150,6 +160,16 @@ export class ContainerView extends Phaser.GameObjects.Container {
       const surface = mix(topColor, 0xffffff, topColor < 0x808080 ? 0.35 : 0.6);
       g.fillStyle(surface, 1);
       g.fillEllipse(cx, ys + wobble, w, Math.max(8, w * 0.12));
+      if (processAmount > 0) {
+        const cap = this.def.capacity;
+        const foam = Math.min(cap * 0.16, topLevel * 0.5, processAmount * cap * 0.08);
+        this.band(g, topLevel - foam, topLevel, processColor, 1);
+        const yf = this.levelY(topLevel);
+        const wf = this.widthAt(yf);
+        g.fillStyle(mix(processColor, 0xffffff, 0.35), 1).fillEllipse(cx, yf, wf, Math.max(8, wf * 0.12));
+        g.fillStyle(mix(processColor, 0xffffff, 0.6), 0.9);
+        for (let k = 0; k < 9; k++) g.fillCircle(cx + (hash01(k * 5 + 1) - 0.5) * wf * 0.8, yf + (hash01(k * 5 + 2) - 0.3) * 8, 2 + hash01(k * 5 + 3) * 3);
+      }
     }
 
     this.drawPieces(pieces);
@@ -202,19 +222,52 @@ export class ContainerView extends Phaser.GameObjects.Container {
     this.drawSpill(drink);
   }
 
+  /** A horizontal timer gauge above the rim for a 'process' step (e.g. shaking): fills up while held. */
+  drawProcess(p: ProcessGauge | null, active: boolean): void {
+    const gg = this.gauge;
+    if (!p) return;
+    const w = Math.max(220, this.W * 0.9);
+    const h = 26;
+    const x0 = -w / 2;
+    const y = this.iy - 70;
+    const at = (v: number) => x0 + (Math.min(v, p.max) / p.max) * w;
+    gg.fillStyle(this.palette.text, 0.3).fillRoundedRect(x0 - 6, y - 6, w + 12, h + 12, 12);
+    gg.fillStyle(this.palette.panelDark, 1).fillRect(at(p.min), y, at(p.acceptMax) - at(p.min), h);
+    const inPerfect = p.value >= p.perfectMin && p.value <= p.perfectMax;
+    gg.fillStyle(inPerfect ? this.palette.good : mix(this.palette.good, 0xffffff, 0.3), 1).fillRect(at(p.perfectMin), y, at(p.perfectMax) - at(p.perfectMin), h);
+    // Filled part, then the marker.
+    gg.fillStyle(this.palette.accent, active ? 0.85 : 0.6).fillRect(x0, y + h * 0.3, at(p.value) - x0, h * 0.4);
+    const mx = at(p.value);
+    gg.fillStyle(this.palette.text, 1).fillTriangle(mx, y + h + 4, mx - 12, y + h + 22, mx + 12, y + h + 22);
+  }
+
   /** Pieces stacked from the bottom of the fill area, a little offset so two of them both show. */
-  private drawPieces(keys: string[]): void {
-    const key = keys.join('|');
+  private drawPieces(pieces: { art: string; size: number }[]): void {
+    const key = pieces.map((p) => p.art).join('|');
     if (key === this.itemsKey) return;
-    const added = keys.length > this.items.length;
+    const added = pieces.length > this.items.length;
     this.itemsKey = key;
     for (const img of this.items) img.destroy();
-    this.items = keys.map((art, i) => {
+    // Small pieces (ice cubes) fill rows from the bottom up, as many as the container is wide there.
+    const spots: { x: number; y: number }[] = [];
+    const cx = this.ix + this.iw / 2;
+    if (pieces.length && pieces[0].size < 0.5) {
+      const w0 = this.iw * pieces[0].size;
+      let y = this.iy + this.ih;
+      while (spots.length < pieces.length && y > this.iy) {
+        const n = Math.max(1, Math.min(pieces.length - spots.length, Math.floor((this.widthAt(y - w0 / 2) * 0.95) / w0)));
+        for (let k = 0; k < n; k++) spots.push({ x: cx + (k - (n - 1) / 2) * w0 * 1.02, y });
+        y -= w0 * 0.8;
+      }
+    }
+    this.items = pieces.map(({ art, size: frac }, i) => {
       const size = artSize(this.scene.textures, art);
-      const w = Math.min(this.iw * 0.9, (this.ih * 1.1 * size.w) / size.h);
+      const w = Math.min(this.iw * frac, (this.ih * 1.1 * size.w) / size.h);
       const h = (w * size.h) / size.w;
-      const x = this.ix + this.iw / 2 + (i % 2 === 0 ? -1 : 1) * Math.min(i, 1) * this.iw * 0.12;
-      const y = this.iy + this.ih - i * h * 0.35;
+      // Big pieces (a pastry) stack with a small offset.
+      const spot = spots[i];
+      const x = spot ? spot.x : cx + (i % 2 === 0 ? -1 : 1) * Math.min(i, 1) * this.iw * 0.12;
+      const y = spot ? spot.y : this.iy + this.ih - i * h * 0.35;
       const img = this.scene.add.image(x, y, art).setOrigin(0.5, 1).setDisplaySize(w, h);
       this.addAt(img, this.getIndex(this.fill));
       return img;

@@ -7,6 +7,7 @@
 // everything they ordered, when a drink is wrong, or when their patience runs out.
 
 import { chooseRecipient, type ServeCandidate } from './assign';
+import { difficultyTipMul } from './progression';
 import { pick, randomInt, weightedPick, type Rng } from './rng';
 import { computeTip, customerReaction } from './scoring';
 import type {
@@ -304,6 +305,7 @@ export class ShiftController {
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       tipCents = computeTip({
         outcome, accuracy, patienceLeft, tipMul: c.type.tipMul, cfg, items: c.results.length, combo: this.combo,
+        weight: c.recipes.reduce((a, r) => a + difficultyTipMul(r, cfg.difficultyTipStep), 0),
       });
     } else {
       this.combo = 0;
