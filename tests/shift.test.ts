@@ -38,9 +38,11 @@ describe('generateShiftPlan', () => {
     let late = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const p = generateShiftPlan(theme, mulberry32(seed));
-      early += p.slice(0, 4).filter((o) => o.items.length > 1).length;
-      late += p.slice(-4).filter((o) => o.items.length > 1).length;
+      const generic = (o: (typeof p)[number]) => o.visit === undefined && o.items.length > 1;
+      early += p.slice(0, 4).filter(generic).length;
+      late += p.slice(-4).filter(generic).length;
       for (const o of p) {
+        if (o.visit !== undefined) continue; // regulars order their usual (tested in regulars.test.ts)
         const type = theme.customers.find((c) => c.id === o.customerType)!;
         const base = o.patienceSec / type.patienceMul;
         const p01 = o.index / (p.length - 1);
@@ -52,7 +54,9 @@ describe('generateShiftPlan', () => {
     expect(early).toBeGreaterThan(0);
   });
   it('patience shrinks during the shift (speed goes up)', () => {
-    const base = (i: number) => plan[i].patienceSec / theme.customers.find((c) => c.id === plan[i].customerType)!.patienceMul;
+    const people = [...theme.customers, ...(theme.regulars ?? [])];
+    const base = (i: number) =>
+      plan[i].patienceSec / people.find((c) => c.id === plan[i].customerType)!.patienceMul / (1 + 0.5 * (plan[i].items.length - 1));
     expect(base(0)).toBeCloseTo(theme.shift.patienceSec.start, 0);
     expect(base(plan.length - 1)).toBeCloseTo(theme.shift.patienceSec.end, 0);
   });

@@ -28,6 +28,12 @@ export interface ThemeDefinition {
   stations: StationDef[];
   recipes: RecipeDef[];
   customers: CustomerTypeDef[];
+  /**
+   * Regulars: characters with a fixed usual order (ids distinct from `customers`). Each shift
+   * picks `shift.regulars.count` of them; the first visit orders explicitly, the next ones only
+   * say «il solito!». Remembered within the shift only (nothing is saved).
+   */
+  regulars?: RegularDef[];
   customerArt: CustomerArtDef;
   shift: ShiftConfig;
   scoring: ScoringConfig;
@@ -176,6 +182,11 @@ export interface CustomerTypeDef {
   recipeWeights?: Record<Id, number>;
 }
 
+export interface RegularDef extends Omit<CustomerTypeDef, 'recipeWeights'> {
+  /** Recipe ids of their usual (e.g. a cappuccino and a cornetto). Only eligible when all are on the menu. */
+  usual: Id[];
+}
+
 /** Art keys of the generic customer figure. Body and head are tinted with the look colours. */
 export interface CustomerArtDef {
   body: string;
@@ -203,6 +214,12 @@ export interface ShiftConfig {
    * adds `patienceBonus` × the customer's patience.
    */
   extraItem?: { pool: Id[]; chance: { start: number; end: number }; patienceBonus: number };
+  /**
+   * Regulars per shift (theme.regulars): `count` characters, `visits` each, interleaved (A B A B ...).
+   * A usual served right without peeking tips × `rememberedTipMul`; peeking (tapping the bubble
+   * to see the recipe) tips × `peekTipMul` and does not count as remembered.
+   */
+  regulars?: { count: number; visits: number; rememberedTipMul: number; peekTipMul: number };
 }
 
 export interface ScoringConfig {
@@ -285,6 +302,8 @@ export interface CustomerOrder {
   arriveAtSec: number;
   /** Customers who walk in together share the group number. */
   group: number;
+  /** Regulars only (customerType = the regular's id): 0 = first visit, 1+ = «il solito!» visits. */
+  visit?: number;
 }
 
 export type GameMode = 'free' | 'daily';
@@ -303,6 +322,12 @@ export interface OrderRecord {
   timeMs: number;
   /** Streak length after this customer (0 after a mistake). */
   combo?: number;
+  /** A regular's «il solito!» visit. */
+  usual?: boolean;
+  /** The player tapped the bubble to see the usual (half tip, not remembered). */
+  peeked?: boolean;
+  /** A usual served right without peeking. */
+  remembered?: boolean;
 }
 
 export interface ShiftSummary {
@@ -324,4 +349,6 @@ export interface ShiftSummary {
   streak?: number;
   /** Recipes unlocked by the tips of this shift (theme.progression). */
   unlocked?: Id[];
+  /** Regulars' «il solito!» visits remembered (served right without peeking) out of those planned. */
+  regulars?: { remembered: number; total: number };
 }

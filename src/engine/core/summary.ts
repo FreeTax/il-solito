@@ -10,9 +10,12 @@ export function buildSummary(
   dayNumber: number,
   records: OrderRecord[],
   complete: boolean,
+  /** «Il solito!» visits in the plan (default: those in the records). */
+  usualVisits?: number,
 ): ShiftSummary {
   const score = shiftScore(records, theme.shift.customers);
-  return {
+  const usualTotal = usualVisits ?? records.filter((r) => r.usual).length;
+  const summary: ShiftSummary = {
     mode,
     dateKey,
     dayNumber,
@@ -26,6 +29,8 @@ export function buildSummary(
     customers: theme.shift.customers,
     maxCombo: records.reduce((m, r) => Math.max(m, r.combo ?? 0), 0),
   };
+  if (usualTotal > 0) summary.regulars = { remembered: records.filter((r) => r.remembered).length, total: usualTotal };
+  return summary;
 }
 
 /** Planned customers of a summary (older saved summaries do not store it). */
@@ -82,9 +87,13 @@ export function shareText(theme: ThemeDefinition, s: ShiftSummary, labels: Share
 /** The streak emoji in the share text. */
 export const STREAK_EMOJI = '🔥';
 
-/** Last line of the share text: the streak (daily shifts), empty when there is nothing to add. */
+/** The regulars' emoji in the share text («soliti» remembered). */
+export const REGULARS_EMOJI = '🔁';
+
+/** Last line of the share text: the streak (daily shifts) and the usuals remembered; empty when nothing to add. */
 export function shareExtras(s: ShiftSummary): string {
   const parts: string[] = [];
   if (s.mode === 'daily' && (s.streak ?? 0) > 0) parts.push(`${STREAK_EMOJI} ${s.streak}`);
+  if (s.regulars && s.regulars.total > 0) parts.push(`${REGULARS_EMOJI} ${s.regulars.remembered}/${s.regulars.total}`);
   return parts.join(' · ');
 }

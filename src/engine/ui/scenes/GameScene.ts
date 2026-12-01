@@ -47,6 +47,8 @@ interface Seat {
 }
 
 const ARRIVE_WALK_MS = 600;
+/** Keeps a short notice above a side seat on screen. */
+const clampX = (x: number) => Math.min(GAME_W - 280, Math.max(280, x));
 const INFO_MS = 3200;
 
 /** The bar: counter with the customers on top, work spot, stations and container shelf below. */
@@ -186,9 +188,15 @@ export class GameScene extends Phaser.Scene {
     gameEvents.emit('customer:arrive', { order: c.order });
   }
 
+  /** A regular's name for the bubble (generic customers have none). */
+  private regularName(c: SeatedCustomer): string | undefined {
+    return c.order.visit !== undefined ? t(c.type.nameKey) : undefined;
+  }
+
   private onCustomerOrder(c: SeatedCustomer): void {
     const seat = this.seatOf(c);
-    seat.bubble.setOrder(c.recipes);
+    // A regular's «il solito!» visit hides the order: remember it, or peek (half tip).
+    seat.bubble.setOrder(c.recipes, { name: this.regularName(c), hidden: c.usual && !c.peeked });
     seat.bubble.show();
     if (c.order.index === 0) this.time.delayedCall(700, () => this.hint('ui.bubbleHelp', 2200));
     if (c.order.index === this.shift.plan.length - 1) this.hint('ui.lastCustomer');
@@ -214,6 +222,12 @@ export class GameScene extends Phaser.Scene {
     gameEvents.emit('customer:reaction', { order: c.order, reaction: record.reaction, timeout });
     gameEvents.emit('order:done', { order: c.order, record });
     if (record.tipCents > 0) this.giveTip(record.tipCents, seat.x);
+    if (record.remembered) {
+      const mul = new Intl.NumberFormat(getContext(this).services.i18n.lang).format(this.theme.shift.regulars?.rememberedTipMul ?? 1);
+      this.time.delayedCall(250, () =>
+        popText(this, clampX(seat.x), 230, t('ui.remembered', { n: mul }), 44, this.theme.palette.good, { hold: 900, angle: 3 }),
+      );
+    }
     if ((record.combo ?? 0) >= 2) {
       this.time.delayedCall(450, () =>
         popText(this, seat.x, 300, t('ui.combo', { n: record.combo ?? 0 }), 54, this.theme.palette.accent, { hold: 700, angle: -4 }),
@@ -234,7 +248,8 @@ export class GameScene extends Phaser.Scene {
   private onShiftEnd(records: OrderRecord[]): void {
     if (this.ended) return;
     this.ended = true;
-    const summary = buildSummary(this.theme, this.mode, this.dateKey, this.dayNumber, records, true);
+    const usualVisits = this.shift.plan.filter((o) => (o.visit ?? 0) > 0).length;
+    const summary = buildSummary(this.theme, this.mode, this.dateKey, this.dayNumber, records, true, usualVisits);
     if (this.streak) summary.streak = this.streak;
     const unlocked = newlyUnlocked(this.baseTheme, this.tipsBefore, this.tipsBefore + summary.totalTipsCents);
     if (unlocked.length) summary.unlocked = unlocked;
@@ -273,6 +288,13 @@ export class GameScene extends Phaser.Scene {
   private onBubbleTap(seat: Seat): void {
     const c = seat.customer;
     if (!c || c.phase !== 'ordering') return;
+    if (c.usual && !c.peeked && this.shift.peek(c)) {
+      // Paid peek: the order shows up, the tip will be halved and it does not count as remembered.
+      seat.bubble.setOrder(c.recipes, { name: this.regularName(c) });
+      seat.bubble.patience.set(this.shift.patienceLeft(c));
+      c.results.forEach((r, i) => r && seat.bubble.markServed(i, r.outcome));
+      popText(this, clampX(seat.x), 230, t('ui.peeked'), 40, this.theme.palette.bad, { hold: 1000 });
+    }
     this.focus = c.order.index;
     for (const s of this.seats) s.bubble.setFocused(s === seat);
     this.showInfo(c.recipes);

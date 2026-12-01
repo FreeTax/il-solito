@@ -13,6 +13,8 @@ export interface TipInput {
   items?: number;
   /** Sum of the items' tip weights (difficulty bonus, see difficultyTipMul). Default: `items`. */
   weight?: number;
+  /** Any other multiplier (e.g. a regular's usual remembered ×1.5, peeked ×0.5). Default 1. */
+  extraMul?: number;
   /** Streak length including this customer (see comboMultiplier). Default 0. */
   combo?: number;
 }
@@ -24,12 +26,12 @@ export function comboMultiplier(combo: number, cfg: ScoringConfig): number {
 }
 
 /** Tip in cents: zero for a wrong drink, otherwise grows with accuracy and speed. */
-export function computeTip({ outcome, accuracy, patienceLeft, tipMul, cfg, items = 1, weight, combo = 0 }: TipInput): number {
+export function computeTip({ outcome, accuracy, patienceLeft, tipMul, cfg, items = 1, weight, combo = 0, extraMul = 1 }: TipInput): number {
   if (outcome === 'wrong') return 0;
   const outcomeMul = outcome === 'perfect' ? 1 : 0.5;
   const raw =
     cfg.baseTipCents * tipMul * outcomeMul * (0.5 + 0.5 * clamp01(accuracy)) * (0.5 + clamp01(patienceLeft)) *
-    (weight ?? Math.max(1, items)) * comboMultiplier(combo, cfg);
+    (weight ?? Math.max(1, items)) * comboMultiplier(combo, cfg) * extraMul;
   const step = Math.max(1, cfg.tipRoundCents);
   return Math.round(raw / step) * step;
 }

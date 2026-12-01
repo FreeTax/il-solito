@@ -549,3 +549,19 @@ Stato: **fatta** (01/12/2026).
 - **Motore**: shaker come `hold` di un ingrediente `process` (timer sopra il contenitore, il contenitore traballa, schiuma alla fine; suono `rattle` in loop); banda bersaglio in ml anche per i passi contati in unità che hanno volume (gocce, arance); pezzi piccoli in fila dal fondo, larghi quanto il contenitore a quell'altezza.
 
 Default scelti (M10): soglie 5/15/30/55/90 €; le mance di tutti i turni (anche quello del giorno) contano per gli sblocchi; un turno può sbloccare più bevande; la stazione e il contenitore di una bevanda chiusa non si vedono; nessun avviso "nuovo" nel menu oltre alla scritta sulla lavagna.
+
+### M11: clienti abituali
+
+Stato: **fatta** (01/12/2026).
+
+- **Personaggi del tema** (`regulars`, ognuno con il suo solito fisso): il signor Franco (ristretto, basco rosso), la dottoressa Bianchi (macchiato, stetoscopio), Gino il muratore (caffè e cornetto vuoto, casco giallo), la signora Pina (cappuccino e cornetto alla crema, collana di perle), Marco il postino (caffè corretto: compare solo quando il corretto è sbloccato, quindi solo nel turno libero). Accessori nuovi disegnati a mano: `acc_beret`, `acc_stetho`, `acc_hardhat`, `acc_pearls`.
+- **Piano** (`generateShiftPlan` → `placeRegulars`, stesso rng): dopo il piano normale si scelgono `count` (2) abituali tra quelli con il solito nel menu e si danno a ciascuno `visits` (3) posti. Il turno si divide in 3 fasce e in ogni fascia ogni abituale ha un posto, sempre nello stesso ordine: A B · A B · A B. Orari e gruppi restano quelli del piano. Il turno del giorno resta deterministico dal seed; `version` del tema bar passa a **4** (cambia la sequenza di ogni giorno, il test con la sequenza fissata è aggiornato).
+- **Al bancone**: la prima visita mostra il nome e l'ordine; dalla seconda il fumetto dice solo «Il solito!» con "Tocca per sbirciare · mancia ½". L'ordine nascosto non guida la banda bersaglio (sarebbe un suggerimento). Toccando il fumetto si **sbircia**: compare la ricetta, la mancia sarà × 0,5 e non conta. Servito giusto senza sbirciare: mancia × 1,5 e la scritta "Ricordato!". Un abituale non può stare due volte al bancone: se la visita precedente non è finita, la successiva aspetta fuori e si siede il prossimo della fila.
+- **Scontrino e testo**: riga «Soliti ricordati N/M» (schermo e PNG), M = visite «il solito» del piano; nel testo condiviso "🔁 N/M" nell'ultima riga, accanto a "🔥 serie" nel turno del giorno.
+- **Memoria**: solo dentro il turno, niente in storage (il turno del giorno resta equo).
+
+Default scelti (M11): 2 abituali × 3 visite su 12 clienti (4 «il solito» per turno); la sbirciata è un tocco solo, senza conferma, e l'avviso del costo è scritto nel fumetto; una bevanda sbagliata a un abituale lo fa andare via come gli altri clienti e non conta tra i ricordati; i nomi degli abituali si traducono, «Il solito!» resta in italiano anche in inglese (con "The usual" nella riga sotto).
+
+### Peso del bundle (fase 2)
+
+Codice del gioco (chunk `index`, gzip misurato da Vite): 40,5 KB prima della fase 2 → 45,1 KB dopo M9 (+4,6: serie, storico, scena del bancone) → 50,3 KB dopo M10 (+5,2: progressione, lavagna, shaker e layout a tre file) → 52,3 KB dopo M11 (+2,0: abituali). L'arte SVG resta in file separati (precache del service worker), non nel JS. Phaser resta 207 KB gzip in un chunk separato; l'obiettivo ≤ 60 KB per il codice del gioco è rispettato.

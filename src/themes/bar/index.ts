@@ -1,7 +1,7 @@
 // The "bar" theme: an Italian coffee bar. Pure data + art + texts; the engine never imports it directly.
 
 import type { ThemeDefinition } from '../../engine/core/types';
-import { customerArt, customers } from './customers';
+import { customerArt, customers, regulars } from './customers';
 import en from './i18n/en.json';
 import it from './i18n/it.json';
 import { drinkIds, pastryIds, progression, recipes } from './recipes';
@@ -14,7 +14,7 @@ for (const [path, url] of Object.entries(artFiles)) art[path.replace(/^.*\/(.+)\
 
 const barTheme: ThemeDefinition = {
   id: 'bar',
-  version: 3, // 2: M7 rush hour (12 customers, 3 seats, groups); 3: M8 menu
+  version: 4, // 2: M7 rush hour (12 customers, 3 seats, groups); 3: M8 menu; 4: regulars
   title: 'Il Solito',
   storageNamespace: 'ilsolito',
   dailyEpoch: '2026-12-01',
@@ -42,6 +42,7 @@ const barTheme: ThemeDefinition = {
   stations,
   recipes,
   customers,
+  regulars,
   customerArt,
   shift: {
     customers: 12,
@@ -53,6 +54,8 @@ const barTheme: ThemeDefinition = {
     arrivalGapSec: { start: 7, end: 9 },
     // "Un cappuccino e un cornetto": a pastry with the drink, more and more often.
     extraItem: { pool: pastryIds, chance: { start: 0.15, end: 0.4 }, patienceBonus: 0.5 },
+    // Two regulars, three visits each (A B A B A B): remembered ×1.5, peeked ×0.5.
+    regulars: { count: 2, visits: 3, rememberedTipMul: 1.5, peekTipMul: 0.5 },
   },
   scoring: {
     acceptableFactor: 2, baseTipCents: 30, tipRoundCents: 10, happyMinPatience: 0.25,

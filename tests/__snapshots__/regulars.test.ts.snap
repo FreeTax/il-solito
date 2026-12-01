@@ -1,0 +1,12 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`regulars in the plan > the pinned daily plan of 2026-12-01 has its regulars in place (theme version 4) 1`] = `
+[
+  "pina#0",
+  "franco#0",
+  "pina#1",
+  "franco#1",
+  "pina#2",
+  "franco#2",
+]
+`;

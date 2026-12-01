@@ -48,6 +48,15 @@ export function weightedPick<T>(rng: Rng, items: readonly T[], weight: (item: T)
   return items[items.length - 1];
 }
 
+/** Fisher-Yates shuffle in place (returns the same array). */
+export function shuffle<T>(rng: Rng, items: T[]): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
 /** A non-deterministic seed for free play (the only place allowed to use Math.random). */
 export function randomSeed(): number {
   return (Math.random() * 4294967296) >>> 0;

@@ -4,7 +4,7 @@
 
 import { fnv1a32, mulberry32 } from '../../engine/core/rng';
 import { milestoneReached, streakRules } from '../../engine/core/streak';
-import { formatDateKey, recordAt, STREAK_EMOJI, summaryCustomers } from '../../engine/core/summary';
+import { formatDateKey, recordAt, REGULARS_EMOJI, STREAK_EMOJI, summaryCustomers } from '../../engine/core/summary';
 import type { Lang, OrderRecord, ShiftSummary, ThemeDefinition } from '../../engine/core/types';
 import { canEncodePalettePng, encodePalettePng, quantize } from './pngPalette';
 import { formatEuro, receiptLabeler, type TFunction } from './receiptTexts';
@@ -93,7 +93,7 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
   const rows = summary.orders;
   const streak = summary.mode === 'daily' && summary.streak ? summary.streak : 0;
   const milestone = streak ? milestoneReached(streak, streakRules(theme.streak)) : null;
-  const totalsExtra = streak ? 1 : 0;
+  const totalsExtra = (streak ? 1 : 0) + (summary.regulars ? 1 : 0);
   const unlocked = summary.unlocked ?? [];
   const paperH = paperHeight(rows.length, summary.complete, totalsExtra + (milestone ? 1 : 0) + unlocked.length);
   const height = MARGIN_TOP + paperH + MARGIN_BOTTOM;
@@ -225,6 +225,10 @@ export function renderReceipt(summary: ShiftSummary, opts: ReceiptImageOptions):
   if (streak) {
     y += LINE_H;
     kv(ctx, label('receipt.streak'), `${streak} ${STREAK_EMOJI}`, left, right, y);
+  }
+  if (summary.regulars) {
+    y += LINE_H;
+    kv(ctx, label('receipt.regulars'), `${summary.regulars.remembered}/${summary.regulars.total} ${REGULARS_EMOJI}`, left, right, y);
   }
   y += 30;
   dashed(ctx, left, right, y, ink, true);

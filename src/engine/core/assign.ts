@@ -13,6 +13,8 @@ export interface ServeCandidate {
   recipe: RecipeDef;
   /** 0..1 patience left of that customer. */
   patienceLeft: number;
+  /** The order is not shown (a regular's «il solito!»): served normally, but no target band for it. */
+  hidden?: boolean;
 }
 
 export interface ServeChoice {
@@ -79,7 +81,7 @@ export function bandCandidate(
   if (!drink.container) return null;
   const inside = drinkIngredients(drink);
   const fits = candidates.filter((c) => {
-    if (c.recipe.container !== drink.container) return false;
+    if (c.hidden || c.recipe.container !== drink.container) return false;
     const uses = new Set(c.recipe.steps.map((s) => s.ingredient));
     for (const id of inside) if (!uses.has(id)) return false;
     return true;

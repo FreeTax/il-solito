@@ -2,17 +2,17 @@
 
 exports[`daily shift determinism > the first daily shift is pinned (a change here changes every player's day) 1`] = `
 [
-  "studentessa:americano@0.5",
-  "signora:macchiato+cornetto_cioccolato@7.5",
-  "turista:americano@14.7",
-  "impiegato:caffe@22",
-  "signora:cappuccino+cornetto_vuoto@29.6",
-  "turista:cappuccino@37.3",
-  "studentessa:caffe+cornetto_cioccolato@45.2",
-  "impiegato:marocchino@45.8",
-  "turista:cappuccino@53.3",
-  "pensionato:marocchino+cornetto_cioccolato@53.9",
-  "signora:caffe+cornetto_marmellata@61.8",
-  "turista:marocchino@62.4",
+  "signora:ristretto@0.5",
+  "pensionato:caffe@7.5",
+  "pina:cappuccino+cornetto_crema@14.7",
+  "franco:ristretto@22",
+  "impiegato:caffe@29.6",
+  "pina:cappuccino+cornetto_crema@37.3",
+  "franco:ristretto@45.2",
+  "impiegato:caffe@45.8",
+  "signora:marocchino+cornetto_marmellata@53.3",
+  "pina:cappuccino+cornetto_crema@53.9",
+  "franco:ristretto@54.5",
+  "turista:americano+cornetto_crema@61.8",
 ]
 `;

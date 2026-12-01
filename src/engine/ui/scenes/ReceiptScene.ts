@@ -3,7 +3,7 @@ import '../phaserExtras';
 import { romeDateKey } from '../../core/daily';
 import { randomSeed } from '../../core/rng';
 import { milestoneReached, streakRules } from '../../core/streak';
-import { formatDateKey, STREAK_EMOJI, summaryCustomers } from '../../core/summary';
+import { formatDateKey, REGULARS_EMOJI, STREAK_EMOJI, summaryCustomers } from '../../core/summary';
 import type { ShiftSummary, ThemeDefinition } from '../../core/types';
 import { getContext } from '../context';
 import { hex, MONO, textStyle } from '../draw';
@@ -119,6 +119,7 @@ export class ReceiptScene extends Phaser.Scene {
     line(cols(t('receipt.errors'), String(s.errors)), 34, p.text, true);
     line(cols(t('receipt.combo'), String(s.maxCombo ?? 0)), 34, p.text, true);
     if (s.mode === 'daily' && s.streak) line(cols(t('receipt.streak'), `${s.streak} ${STREAK_EMOJI}`), 34, p.text, true);
+    if (s.regulars) line(cols(t('receipt.regulars'), `${s.regulars.remembered}/${s.regulars.total} ${REGULARS_EMOJI}`), 34, p.text, true);
     line(cols(t('receipt.tips'), formatMoney(s.totalTipsCents)), 34, p.text, true);
     line(cols(t('receipt.score'), `${s.score}/100`), 34, p.text, true);
     rule('=');

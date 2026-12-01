@@ -8,6 +8,7 @@ import '../phaserExtras';
 import type { Outcome, RecipeDef, ThemeDefinition } from '../../core/types';
 import { artSize } from '../art';
 import { canvasTexture, hex, textStyle } from '../draw';
+import { t } from '../text';
 import { PatienceBar } from './PatienceBar';
 
 /** Icons row under each drink name. */
@@ -70,7 +71,11 @@ export class OrderBubble extends Phaser.GameObjects.Container {
     });
   }
 
-  setOrder(recipes: RecipeDef[]): void {
+  /**
+   * Shows an order. Regulars: `name` on top; `hidden` = their «il solito!» visit, the bubble says
+   * only that (tapping it is a paid peek, the scene then calls setOrder again without `hidden`).
+   */
+  setOrder(recipes: RecipeDef[], opts: { name?: string; hidden?: boolean } = {}): void {
     const scene = this.scene;
     const p = this.theme.palette;
     this.content.removeAll(true);
@@ -82,7 +87,23 @@ export class OrderBubble extends Phaser.GameObjects.Container {
     // Rows first (long names wrap on two lines), then the bubble sized around them.
     const maxW = this.bubbleW - 36;
     let y = 0;
-    for (const recipe of recipes) {
+    let header: Phaser.GameObjects.Text | null = null;
+    if (opts.name) {
+      header = scene.add.text(0, 0, opts.name, textStyle(28, p.accent, { fontStyle: 'bold italic' })).setOrigin(0.5, 0);
+      if (header.width > maxW) header.setScale(maxW / header.width);
+      y += header.displayHeight + 4;
+    }
+    if (opts.hidden) {
+      const row = scene.add.container(0, y);
+      const usual = scene.add.text(0, 0, t('bubble.usual'), textStyle(46, p.text, { fontStyle: '900', align: 'center', wordWrap: { width: maxW } })).setOrigin(0.5, 0).setLineSpacing(-8);
+      if (usual.width > maxW) usual.setScale(maxW / usual.width);
+      const hint = scene.add.text(0, usual.displayHeight + 6, t('bubble.peek'), textStyle(24, p.text)).setOrigin(0.5, 0).setAlpha(0.65);
+      if (hint.width > maxW) hint.setScale(maxW / hint.width);
+      row.add([usual, hint]);
+      this.rows.push(row);
+      y += usual.displayHeight + 6 + hint.displayHeight + ROW_GAP + 6;
+    }
+    for (const recipe of opts.hidden ? [] : recipes) {
       const row = scene.add.container(0, y);
       const name = scene.add
         .text(0, 0, recipe.name, textStyle(40, p.text, { fontStyle: '900', align: 'center', wordWrap: { width: maxW } }))
@@ -102,6 +123,10 @@ export class OrderBubble extends Phaser.GameObjects.Container {
     this.bg.setInteractive({ useHandCursor: true });
     this.bg.on('pointerdown', () => this.onTap());
     this.content.add(this.bg);
+    if (header) {
+      header.y = top + PAD_TOP - 4;
+      this.content.add(header);
+    }
     for (const row of this.rows) {
       row.y += top + PAD_TOP;
       this.content.add(row);
@@ -144,7 +169,7 @@ export class OrderBubble extends Phaser.GameObjects.Container {
 
   /** Marks an item as served: faded, with a tick (or a cross for a wrong one). */
   markServed(item: number, outcome: Outcome): void {
-    const row = this.rows[item];
+    const row = this.rows[Math.min(item, this.rows.length - 1)];
     if (!row) return;
     const p = this.theme.palette;
     row.setAlpha(0.35);

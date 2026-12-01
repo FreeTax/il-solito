@@ -62,5 +62,10 @@
   "recipe.latte_macchiato.desc": "Milk up to the line first, then the espresso",
   "recipe.spremuta.desc": "Four squeezed orange halves in a glass",
   "recipe.corretto.desc": "Espresso with a drop of grappa",
-  "recipe.shakerato.desc": "Ice and espresso, shaken in the shaker"
+  "recipe.shakerato.desc": "Ice and espresso, shaken in the shaker",
+  "regular.franco": "Signor Franco",
+  "regular.dottoressa": "Dottoressa Bianchi",
+  "regular.gino": "Gino the builder",
+  "regular.pina": "Signora Pina",
+  "regular.marco": "Marco the postman"
 }

@@ -62,5 +62,10 @@
   "recipe.latte_macchiato.desc": "Prima il latte fino alla linea, poi l'espresso",
   "recipe.spremuta.desc": "Quattro mezze arance spremute nel vetro",
   "recipe.corretto.desc": "Espresso con un goccio di grappa",
-  "recipe.shakerato.desc": "Ghiaccio ed espresso, agitati nello shaker"
+  "recipe.shakerato.desc": "Ghiaccio ed espresso, agitati nello shaker",
+  "regular.franco": "Il signor Franco",
+  "regular.dottoressa": "La dottoressa Bianchi",
+  "regular.gino": "Gino il muratore",
+  "regular.pina": "La signora Pina",
+  "regular.marco": "Marco il postino"
 }

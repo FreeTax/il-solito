@@ -8,10 +8,10 @@
 
 import { chooseRecipient, type ServeCandidate } from './assign';
 import { difficultyTipMul } from './progression';
-import { pick, randomInt, weightedPick, type Rng } from './rng';
+import { pick, randomInt, shuffle, weightedPick, type Rng } from './rng';
 import { computeTip, customerReaction } from './scoring';
 import type {
-  CustomerOrder, CustomerTypeDef, EvaluationResult, Id, OrderRecord, Outcome, PreparedDrink, RecipeDef, ThemeDefinition,
+  CustomerOrder, CustomerTypeDef, EvaluationResult, Id, OrderRecord, Outcome, PreparedDrink, RecipeDef, RegularDef, ThemeDefinition,
 } from './types';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -82,7 +82,48 @@ export function generateShiftPlan(theme: ThemeDefinition, rng: Rng): CustomerOrd
     i += size;
     group++;
   }
+  placeRegulars(theme, plan, rng, new Set([...pool, ...extraPool].map((r) => r.id)));
   return plan;
+}
+
+/** The theme's regulars whose usual is all on this shift's menu. */
+export function eligibleRegulars(theme: ThemeDefinition, menu: ReadonlySet<Id>): RegularDef[] {
+  return (theme.regulars ?? []).filter((r) => r.usual.length > 0 && r.usual.every((id) => menu.has(id)));
+}
+
+/**
+ * Regulars (shift.regulars): picks `count` of them and gives each `visits` places in the plan,
+ * interleaved. The shift is cut into `visits` bands; in every band each regular gets one place, in
+ * the same order, so it goes A B · A B · A B. The first visit orders explicitly, the others say
+ * «il solito!». Arrival times and groups stay as planned. Uses the same rng: deterministic.
+ */
+function placeRegulars(theme: ThemeDefinition, plan: CustomerOrder[], rng: Rng, menu: ReadonlySet<Id>): void {
+  const cfg = theme.shift.regulars;
+  if (!cfg || cfg.count < 1 || cfg.visits < 1) return;
+  const n = plan.length;
+  const eligible = eligibleRegulars(theme, menu);
+  const visits = Math.max(1, Math.min(cfg.visits, Math.floor(n / Math.max(1, Math.min(cfg.count, eligible.length)))));
+  const chosen = shuffle(rng, [...eligible]).slice(0, Math.min(cfg.count, eligible.length, Math.floor(n / visits)));
+  if (chosen.length === 0) return;
+  const band = n / visits;
+  const lerpP = (i: number) => (n > 1 ? i / (n - 1) : 0);
+  const bonus = theme.shift.extraItem?.patienceBonus ?? 0;
+  for (let v = 0; v < visits; v++) {
+    const from = Math.floor(v * band);
+    const to = Math.floor((v + 1) * band); // exclusive
+    const places = shuffle(rng, Array.from({ length: to - from }, (_, k) => from + k)).slice(0, chosen.length).sort((a, b) => a - b);
+    chosen.forEach((reg, j) => {
+      const i = places[j];
+      const items = [...reg.usual];
+      plan[i] = {
+        ...plan[i],
+        customerType: reg.id,
+        items,
+        visit: v,
+        patienceSec: round1(lerp(theme.shift.patienceSec.start, theme.shift.patienceSec.end, lerpP(i)) * reg.patienceMul * (1 + bonus * (items.length - 1))),
+      };
+    });
+  }
 }
 
 function recipeWeight(customer: CustomerTypeDef, recipe: RecipeDef): number {
@@ -109,6 +150,10 @@ export interface SeatedCustomer {
   results: (EvaluationResult | null)[];
   /** Set when the customer is done (served, wrong drink or timeout). */
   record: OrderRecord | null;
+  /** A regular's «il solito!» visit (the bubble hides the order until peeked). */
+  usual: boolean;
+  /** The player peeked at the usual (half tip, not remembered). */
+  peeked: boolean;
   patienceMs: number;
   patienceTotalMs: number;
   elapsedMs: number;
@@ -169,7 +214,7 @@ export class ShiftController {
     this.seats = Array.from({ length: seats }, () => null);
     this.order = seatOrder(seats);
     this.recipes = new Map(theme.recipes.map((r) => [r.id, r]));
-    this.types = new Map(theme.customers.map((c) => [c.id, c]));
+    this.types = new Map<Id, CustomerTypeDef>([...theme.customers, ...(theme.regulars ?? [])].map((c) => [c.id, c]));
     if (plan.length === 0) this.done = true;
   }
 
@@ -204,7 +249,8 @@ export class ShiftController {
     const out: ServeCandidate[] = [];
     for (const c of this.ordering) {
       c.results.forEach((r, item) => {
-        if (r === null) out.push({ customer: c.order.index, item, recipe: c.recipes[item], patienceLeft: this.patienceLeft(c) });
+        if (r !== null) return;
+        out.push({ customer: c.order.index, item, recipe: c.recipes[item], patienceLeft: this.patienceLeft(c), hidden: c.usual && !c.peeked });
       });
     }
     return out;
@@ -252,20 +298,27 @@ export class ShiftController {
     }
   }
 
+  /** A regular whose previous visit is still at the counter waits outside (one person, one place). */
+  private canSit(o: CustomerOrder): boolean {
+    return o.visit === undefined || !this.seated.some((c) => c.order.customerType === o.customerType);
+  }
+
   /** Seats the first people of the queue on free seats. Returns true if anyone sat down. */
   private fillSeats(): boolean {
     let any = false;
     for (const seat of this.order) {
       if (this.queue.length === 0) break;
       if (this.seats[seat] !== null) continue;
-      const order = this.queue.shift()!;
+      const at = this.queue.findIndex((o) => this.canSit(o));
+      if (at < 0) break;
+      const order = this.queue.splice(at, 1)[0];
       const type = this.types.get(order.customerType);
       const recipes = order.items.map((id) => this.recipes.get(id));
       if (!type || recipes.some((r) => !r)) throw new Error(`Unknown customer or recipe in order ${order.index}`);
       const patience = order.patienceSec * 1000;
       const c: SeatedCustomer = {
         order, seat, type, recipes: recipes as RecipeDef[], phase: 'arriving',
-        results: order.items.map(() => null), record: null,
+        results: order.items.map(() => null), record: null, usual: (order.visit ?? 0) > 0, peeked: false,
         patienceMs: patience, patienceTotalMs: patience, elapsedMs: 0, timerMs: ARRIVE_MS,
       };
       this.seats[seat] = c;
@@ -291,6 +344,13 @@ export class ShiftController {
     return { customer: c, item, evaluation: choice.evaluation, record: c.record };
   }
 
+  /** The player taps an «il solito!» bubble to see the order: it will tip less and not count as remembered. */
+  peek(c: SeatedCustomer): boolean {
+    if (!c.usual || c.peeked || c.phase !== 'ordering') return false;
+    c.peeked = true;
+    return true;
+  }
+
   private finish(c: SeatedCustomer, how: 'served' | 'wrong' | 'timeout'): void {
     const cfg = this.theme.scoring;
     const patienceLeft = this.patienceLeft(c);
@@ -306,6 +366,7 @@ export class ShiftController {
       tipCents = computeTip({
         outcome, accuracy, patienceLeft, tipMul: c.type.tipMul, cfg, items: c.results.length, combo: this.combo,
         weight: c.recipes.reduce((a, r) => a + difficultyTipMul(r, cfg.difficultyTipStep), 0),
+        extraMul: c.usual ? (c.peeked ? this.theme.shift.regulars?.peekTipMul ?? 1 : this.theme.shift.regulars?.rememberedTipMul ?? 1) : 1,
       });
     } else {
       this.combo = 0;
@@ -321,6 +382,11 @@ export class ShiftController {
       timeMs: Math.round(c.elapsedMs),
       combo: this.combo,
     };
+    if (c.usual) {
+      record.usual = true;
+      if (c.peeked) record.peeked = true;
+      if (how === 'served' && !c.peeked) record.remembered = true;
+    }
     c.record = record;
     c.phase = 'leaving';
     c.timerMs = LEAVE_MS;

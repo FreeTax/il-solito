@@ -29,7 +29,7 @@ export function validateTheme(theme: ThemeDefinition): string[] {
   unique(theme.ingredients.map((c) => c.id), 'ingredient');
   unique(theme.stations.map((c) => c.id), 'station');
   unique(theme.recipes.map((c) => c.id), 'recipe');
-  unique(theme.customers.map((c) => c.id), 'customer');
+  unique([...theme.customers, ...(theme.regulars ?? [])].map((c) => c.id), 'customer');
 
   for (const c of theme.containers) {
     needArt(c.art, `container ${c.id}`);
@@ -107,6 +107,18 @@ export function validateTheme(theme: ThemeDefinition): string[] {
     for (const id of Object.keys(c.recipeWeights ?? {})) {
       if (!recipes.has(id)) problems.push(`customer ${c.id}: unknown recipe "${id}"`);
     }
+  }
+  for (const r of theme.regulars ?? []) {
+    needText(r.nameKey, `regular ${r.id}`);
+    for (const p of r.look.parts) needArt(p.art, `regular ${r.id}`);
+    if (r.usual.length === 0) problems.push(`regular ${r.id}: no usual`);
+    for (const id of r.usual) if (!recipes.has(id)) problems.push(`regular ${r.id}: unknown recipe "${id}"`);
+  }
+  const rc = theme.shift.regulars;
+  if (rc) {
+    if (!(rc.count >= 1) || !(rc.visits >= 1)) problems.push('shift regulars: count and visits must be at least 1');
+    if (rc.count * rc.visits > theme.shift.customers) problems.push('shift regulars: more visits than customers');
+    if (!(theme.regulars ?? []).length) problems.push('shift regulars: the theme has no regulars');
   }
   for (const t of theme.titles) {
     needText(t.key, 'titles');
